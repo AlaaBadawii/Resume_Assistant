@@ -145,8 +145,12 @@ feature needs it. Keep trivial changes proportionate.
 8. Run relevant verification within the authorized data and network boundaries.
 9. Present evidence against each criterion, with commands, results, limitations,
    and deviations. Distinguish software checks from judgments of output quality.
-10. Record `IMPLEMENTED — AWAITING REVIEW` and obtain explicit owner acceptance
-    before changing the feature to `APPROVED`.
+10. Record `IMPLEMENTED — AWAITING REVIEW`, publish the verified feature branch,
+    and obtain independent review of the published changes before final owner
+    acceptance. Provide commit-pinned GitHub links to the reviewed changes and
+    verification record. Obtain explicit owner acceptance before changing the
+    feature to `APPROVED`.
+11. Obtain explicit owner authorization before merging into main.
 
 Seek renewed approval before a material change to scope, architecture,
 dependencies, schemas or migrations, security or privacy boundaries, or an
@@ -164,3 +168,20 @@ owner can decide it without reopening routine tasks.
 - Never run destructive Git commands without explicit authorization.
 - For every feature, use a dedicated branch and retain the specification, plan, tasks, and verification record under specs/features/. Checkpoint existing authorized documentation separately from implementation.
 - Make meaningful commits and push the authorized feature branch to origin. Branch creation, commits, and feature-branch pushes are routine within approved scope. Stop for owner review before integration.
+
+
+### Publication and independent review
+
+Before every push, audit the complete outgoing history for privacy, secrets and
+scope. Inspect every newly outgoing commit, its metadata, file paths and full
+new blob contents, including intermediate revisions. Compare against the verified
+remote baseline and preserve the audit evidence. Resolve findings before pushing.
+A final working-tree scan alone does not establish safe publication.
+
+Publish the verified feature branch and verify its remote commit ID. Provide
+GitHub links pinned to that exact commit for the implementation, changed files
+and verification evidence. Independent review must examine the published changes
+before final owner acceptance. Record review findings and pending decisions
+explicitly. A successful test run or push does not confer final acceptance.
+Merging requires explicit owner authorization after the review and acceptance
+gates. Preserve local checkpoints when preparing alternate publication ancestry.

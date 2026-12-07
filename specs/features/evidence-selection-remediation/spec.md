@@ -1,6 +1,6 @@
 # Compact project selection
 
-**Specification, technical plan, tasks and engineering decisions approved for implementation. The owner approved the implementation with non-blocking observations. Privacy-clean publication checks passed.**
+**IMPLEMENTED — AWAITING REVIEW. Requirements and implementation authorization remain approved. Independent review confirmed publication. Final owner acceptance is pending resolution of the scoring conformance question.**
 
 ## Problem and value
 

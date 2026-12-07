@@ -87,3 +87,55 @@ The original local main remains at `c26b020`, and the original feature branch re
 **Regression procedure.** Exported `af8d55c` with `git archive` into a fresh private temporary directory and used the project virtual environment against that tree. Reused the accepted runner's synthetic-only inputs, external Python network guard, loopback allowance, disabled analytics and seven documented private-source exclusions. The focused resume-generation fixture and compact-selection modules passed **85/85 in 24.12 seconds**. The private scenarios retain their recorded acceptance evidence. Production sources are identical and canonical artifacts were not regenerated.
 
 **Publication checks passed.** Python 3.12.14 and pytest 9.2.0 collected 1,626 cases. All 1,619 selected tests passed in 125.88 seconds, with seven authorized private-source deselections, zero failures, zero skips and eleven existing XML warnings. The selected count and warning distribution agree with the original implementation gate. The focused tests overlap this count. Dependency consistency, Git object integrity, whitespace checks, preserved ref identities and common ancestry all passed. The owner’s conditional acceptance is recorded as **APPROVED WITH NON-BLOCKING OBSERVATIONS**. The remaining integration gate is explicit owner authorization to merge the reviewed publication branch into main.
+
+## Independent review follow-up at dd7d247
+
+**IMPLEMENTED — AWAITING REVIEW.** The latest owner instruction confirms that final acceptance remains pending. It supersedes the prior final acceptance wording. The independent GitHub review confirmed publication, the six-commit clean ancestry, unchanged remote main, and the principal implementation and regression controls. Prior test results and publication audits remain historical evidence. Finding 01 requires an owner decision before a correction is implemented.
+
+### Finding 01 — material plan conformance difference
+
+The approved plan specifies sorted existing priorities for the retained project entries. Existing evidence priorities are 0 for required first citations, 1 for preferred first citations, 2 for remaining other-category first citations, and 3 for background. An entry takes its minimum member priority. The implementation instead counts entries intersecting the original other-category citation set. That set is captured before removing required/preferred citations. Equal coverage of distinct supported skills does not guarantee equal citation-based entry priorities because eligible alternatives can represent the same skill without carrying its first citation.
+
+A production-planner synthetic probe uses two primary heading-defined projects in source order, one slot, required skill Amber, and responsibility Operate instruments. Project 1 contains Amber. Project 2 contains Amber and Operate instruments. The matcher cites Project 1 for Amber and Project 2 for the responsibility. Both one-project selections represent one complete required skill. No partial required or preferred skills intervene.
+
+| Candidate | Required coverage | Existing priority vector | Other-hit count |
+|---|---:|---|---:|
+| Project 1 | 1 | [0] | 0 |
+| Project 2 | 1 | [2] | 1 |
+
+Current production selection chooses Project 2. Lexicographically minimizing the sorted full existing priorities chooses Project 1. This is a deterministic counterexample under the actual catalog, matcher, grouping, budget and planner contracts.
+
+A narrower binary projection would be equivalent. For fixed k and retained projects with only priorities 2 and 3, sorted vectors favor exactly the combinations with more rank-2 entries. Exhaustive enumeration checked all flag vectors, cardinalities and candidate pairs for pool sizes 1 through 6. However, the implementation's pre-subtraction other-citation set can overlap required or preferred citations, and existing ranks include 0 and 1. The broader contracts do not enforce the binary restriction. Final section caps also require evaluating only retained entries.
+
+**Severity and impact.** Medium functional conformance issue. The fourth scoring tier can choose a different project after the higher coverage tiers tie. Source integrity and factual support remain validated, but the implementation's exact-search guarantee applies to its implemented objective. It does not establish optimality for the approved full-priority-vector objective. Existing AC-02 evidence lacked this priority conflict and therefore did not establish complete plan conformance.
+
+**Smallest proposed correction, pending approval.** Replace the fourth score element with the sorted vector of each retained entry's existing minimum evidence priority, ordered to prefer lower priority values. A maximization score can negate each element of the ascending sorted vector. Use an empty vector when projects do not survive the final cap. Retain the first three coverage tiers, primary-tier preference, source tie-breaker, grouping and budgets. Remove the now-unused other-hit input and bookkeeping if approved. This adopts the approved plan's full existing-priority interpretation. If the owner intended a binary other/background projection instead, explicitly amend the plan and define whether overlapping citations count. No application code or tests were changed in this follow-up.
+
+Changing that score would affect deterministic replay of published 2.1.0 artifacts. The smallest source edit alone is insufficient for historical compatibility. Before implementation, approve preserving the published 2.1.0 evaluator and introducing a distinct corrected policy identity, provisionally 2.1.1, with requested-policy cache separation and source-aware replay. Alternatively, the owner must explicitly approve retiring the published policy contract. A version decision is material under the approved compatibility requirements.
+
+**Regression criteria for the proposed correction.**
+
+- The two-project counterexample selects Project 1 under the corrected policy and Project 2 under the published policy.
+- Exhaustive independent tuple comparison covers ranks 0 through 3, overlapping original citations, equal coverage through eligible alternatives, multiple slots and primary/source ties.
+- Exact and forced bounded scoring use the same objective. The bounded result remains at least as good as the legacy seed under that objective.
+- Final-cap cases score surviving entries only, and fixed non-project evidence contributes to the higher coverage tiers.
+- Historical 2.0.0 and published 2.1.0 plans replay unchanged. Equal budgets cause cache misses across the corrected and historical policies.
+- Re-run the relevant synthetic gates and full isolated suite after an approved implementation. Reevaluate the five private scenarios locally before claiming corrected-policy acceptance.
+
+### Finding 02 — permanent workflow and current status
+
+AGENTS.md now requires whole outgoing-history privacy, secret and scope audits before each push, publication of the verified feature branch, commit-pinned GitHub review links, independent review before final owner acceptance, and explicit owner authorization to merge. The specification, roadmap, task record and project ledger now record IMPLEMENTED — AWAITING REVIEW. The four previously recorded non-blocking observations remain applicable.
+
+### Proposed integration procedure
+
+After correction approval, implementation, verification, publication, independent review and explicit owner acceptance, obtain a separate merge authorization. Review the exact published tip against a freshly verified origin/main. Create an isolated integration checkout from origin/main with a distinct branch name. Verify the clean branch descends from the reviewed upstream base and that the unsanitized c26b020 and original feature tip 8671b71 are not its ancestors. Compare the complete proposed outgoing object set against the publication audit.
+
+Use an owner-authorized GitHub PR merge targeting remote main from the clean feature branch, after confirming the pinned head has not changed. Avoid using the existing local main as the integration source. Preserve that local branch and the original feature branch at their recorded checkpoints. Retrieve the resulting remote main into a distinct local integration branch for verification. An explicit push refspec, a verified ancestry check and the complete outgoing-history audit are required before any later publication from that checkout. This procedure is a proposal for later authorization.
+
+The upstream privacy exposure remains a separate unresolved issue with high potential candidate privacy impact. Existing revisions and comparison views can reveal education and identifying marker data. This follow-up does not resolve historical access or retention. Any cleanup of remote history requires a separate owner decision.
+
+### Follow-up verification and review references
+
+The local synthetic probe used the repository's project_catalog and analysis builders, added the one quoted responsibility to JobDescriptionAnalysis, then ran CandidateJobMatcher and SectionPlanner with max_projects=1 and compact=True. It asserted selection of the second project. An independent exhaustive binary-vector comparison established the limited equivalence described above. The compact regression module passed **21/21 in 2.21 seconds** with the project virtual environment. Application sources, fixtures, dependencies and canonical data were untouched, so the prior full-suite result remains the application baseline. Git whitespace, whole outgoing-object privacy/credential scans and source-fragment comparison passed before publication.
+
+The independent review input is pinned at dd7d2471ecade40b6fea416cd3f8410bb0d2dd11. The scorer in section_planner.py and approved plan at that commit establish the compared behavior. The follow-up publication report supplies the exact resulting head and commit-pinned GitHub links for independent review. Final owner acceptance and merge authorization remain pending.

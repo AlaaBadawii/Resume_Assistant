@@ -15,3 +15,10 @@ Tasks 1–5 implemented. The original five-scenario observations are frozen at t
 Tasks 6–7 complete. All ten acceptance criteria have verification evidence. Status is IMPLEMENTED — AWAITING REVIEW. Remote publication is held separately at the privacy gate described in the [verification record](verification.md#final-gates-and-publication-decision).
 
 The owner subsequently approved the implementation with non-blocking observations. Privacy-clean publication checks passed. See the [publication record](verification.md#privacy-clean-publication) for the counterpart commits and fresh gates. Merge is a separate owner decision.
+
+
+Independent review follow-up supersedes the prior final-status wording.
+Current status is IMPLEMENTED — AWAITING REVIEW. Finding 01 has a documented
+counterexample and proposed correction awaiting owner approval. The permanent
+review workflow and integration procedure are documented. Final acceptance
+remains pending. Previously completed verification remains historical evidence.
