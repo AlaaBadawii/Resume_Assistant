@@ -250,3 +250,16 @@ eight entries. These current-contract controls are stronger, not skipped or
 xfail-marked. Original external assertion mismatches remain explicitly recorded
 alongside complete results in PROJECT_STATUS.md. Preserve the seven documented
 private-source exclusions when running the full synthetic regression.
+
+## Explicit compact selection and local coverage review
+
+An explicit compact-1page request uses planner policy 2.1.0. Omitted pipeline presets retain their historical compact budgets and policy 2.0.0. Both policies produce schema 2.0.0 plans. Replay uses the saved planner version. Prepared-run reuse requires the requested policy to match, even for identical budgets. Older readers that only accept planner version 2.0.0 require an update before reading a new compact plan.
+
+To inspect a saved plan locally, run the following command with its original artifacts.
+
+```sh
+.venv/bin/python -m resume_assistant review-coverage \
+  --plan "$plan" --analysis "$analysis" --match "$match" --candidate-evidence "$candidate"
+```
+
+Use the original publication manifest for a managed plan. The JSON printed to stdout identifies each job requirement by category and zero-based index, each component by zero-based index within its requirement, and each evidence record by one-based catalog position. Original citations retain their final outcomes. Eligible and selected counts refer to scoped lexical witnesses. A selected alternate can represent a component even if the original citation was unmapped. Catalog-partial requirements remain partial. Budget exclusions describe this particular plan. Claim accuracy, learning or employment context, layout and final submission still need human review.

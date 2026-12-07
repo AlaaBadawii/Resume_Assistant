@@ -25,6 +25,7 @@ from resume_assistant.cover_letter_generator import (
     cover_letter_word_count,
     generate_cover_letter,
 )
+from resume_assistant.compact_selection import review_rows
 from resume_assistant.cover_letter_models import CoverLetterArtifact
 from resume_assistant.generation_models import TailoredResumeArtifact
 from resume_assistant.extractor import InvalidMasterResumeError
@@ -397,6 +398,7 @@ def run_plan_sections(
     projects_first: bool = False,
     include_languages: bool = False,
     preset: str | None = None,
+    explicit_preset: bool = True,
 ) -> tuple[Path, ResumeSectionPlan]:
     budgets = build_plan_budgets(
         max_projects=max_projects,
@@ -450,7 +452,7 @@ def run_plan_sections(
         planner = SectionPlanner(budgets=budgets)
         plan = planner.plan(
             analysis, match, catalog, snapshot, manifest_available=manifest is not None,
-            extraction_generation=extraction_generation,
+            extraction_generation=extraction_generation, compact=explicit_preset and preset == 'compact-1page',
         )
 
         payload = plan.model_dump_json(indent=2, warnings='error')
@@ -968,6 +970,9 @@ def main(argv=None) -> int:
         description='Local extraction layer for the Master Resume.',
     )
     subparsers = parser.add_subparsers(dest='command', required=True)
+    review_parser = subparsers.add_parser('review-coverage', help='Review local lexical coverage using catalog ordinals.')
+    for artifact in ('plan', 'analysis', 'match', 'candidate-evidence'):
+        review_parser.add_argument('--' + artifact, required=True)
     extract_parser = subparsers.add_parser(
         'extract-master',
         help='Extract structured candidate evidence from the Master Resume.',
@@ -1256,6 +1261,22 @@ def main(argv=None) -> int:
             print(f'error: job match failed: {type(error).__name__}')
             return 3
         _print_match_summary(match, Path(args.output))
+        return 0
+    if args.command == 'review-coverage':
+        try:
+            plan = _load_section_plan_artifact(Path(args.plan))
+            match = _load_job_match_artifact(Path(args.match))
+            analysis = _load_job_analysis_artifact(Path(args.analysis))
+            snapshot, catalog, manifest, _ = _load_candidate_evidence_artifact(
+                Path(args.candidate_evidence).absolute(), include_publication=True)
+            SectionPlanner(plan.budgets).validate_result(
+                plan, analysis, match, catalog, snapshot, manifest_available=manifest is not None,
+                extraction_generation=ExtractionGenerationIdentity.from_manifest(manifest) if manifest else None)
+            print(json.dumps(dict(planner_version=plan.planning_metadata.planner_version,
+                                  human_review_required=True, rows=review_rows(plan, match, catalog))))
+        except (ValueError, OSError, PydanticSerializationError):
+            print('error: coverage review requires valid, source-consistent local artifacts')
+            return 2
         return 0
     if args.command == 'plan-sections':
         try:

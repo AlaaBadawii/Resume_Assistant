@@ -299,13 +299,15 @@ def test_standalone_cover_letter_reuses_prepared_analysis_on_second_run(
     assert second.run_dir == first.run_dir
 
 
-@pytest.mark.parametrize('change', ['force_extract', 'budget', 'mismatched_plan'])
+@pytest.mark.parametrize('change', ['force_extract', 'budget', 'mismatched_plan', 'explicit_policy'])
 def test_cover_letter_rebuilds_stale_preparation(tmp_path, offline_project, change):
     with patch.object(docx_renderer, 'render_cover_letter_pdf', side_effect=_fake_pdf_writer(1)):
         first = pipeline_module.run_cover_letter_pipeline(JOB_TEXT, project_root=tmp_path)
         options = {}
         if change == 'force_extract':
             options['force_extract'] = True
+        elif change == 'explicit_policy':
+            options['preset'] = 'compact-1page'
         elif change == 'budget':
             options['max_projects'] = 2
         else:
