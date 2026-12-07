@@ -1,6 +1,6 @@
 # Compact project selection
 
-**Requirements approved. Plan and tasks awaiting owner approval.**
+**Specification, technical plan, tasks and engineering decisions approved for implementation. Feature acceptance pending.**
 
 ## Problem and value
 

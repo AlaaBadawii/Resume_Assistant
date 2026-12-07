@@ -27,3 +27,5 @@ Propose a read-only CLI review command accepting the plan, match, job analysis a
 ## Engineering decisions for approval
 
 Approve or amend the 10,000-combination cutoff and bounded fallback, the proposed 2.1.0 discriminator and older-reader limitation, and the CLI review surface. Confirm that partial preferred components are reviewable without an additional scoring tier and that normalized duplicate skills count once while distinct contexts remain auditable. Main risks are combinatorial cost, double-counted coverage, loss of qualification context, and replay under the wrong policy. The tasks below make each observable before acceptance.
+
+The owner approved this plan, both 10,000 limits, performance and coverage-gap benchmarking, compact policy 2.1.0, local CLI review, normalized duplicate counting with auditable contexts, and partial preferred review without another scoring tier.

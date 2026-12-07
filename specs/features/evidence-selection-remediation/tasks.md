@@ -1,6 +1,6 @@
 # Ordered implementation tasks for owner approval
 
-All tasks are pending. Start only after the owner approves the specification, plan and tasks.
+Implementation authorized. The investigation freezes the five comparison inputs and historical outcomes. Verification records execution against each task.
 
 1. **Freeze regression inputs (AC-01–05, AC-08–09).** Record the five existing baseline comparisons. Add synthetic fixtures for same-budget/different-policy plans, ineligible first citations, complementary projects, split compounds, partial support and impossible caps. Preserve existing assertions.
 2. **Implement eligible evidence lookup (AC-03–04, AC-06).** Share lexical enumeration with the matcher, preserve first-hit output, and build the planner-local eligible index. Compare matcher artifacts before/after and exercise token boundaries, contact rejection and language co-location.

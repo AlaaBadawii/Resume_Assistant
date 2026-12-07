@@ -159,10 +159,8 @@ owner can decide it without reopening routine tasks.
 
 - Inspect changes before committing (`git status`, `git diff --cached`,
   `git diff --cached --name-only`).
-- Never use force push.
-- Never rewrite shared history.
+- Merging into main, force-pushing, rewriting history, and deleting branches each require explicit owner authorization. Obtain owner acceptance before merging.
 - Never commit `.env`, private data, or generated candidate documents.
 - Never run destructive Git commands without explicit authorization.
-- Do not commit or push automatically after completing an implementation
-  mission — stop at the human approval gate.
-- Use meaningful commit messages when commits are authorized.
+- For every feature, use a dedicated branch and retain the specification, plan, tasks, and verification record under specs/features/. Checkpoint existing authorized documentation separately from implementation.
+- Make meaningful commits and push the authorized feature branch to origin. Branch creation, commits, and feature-branch pushes are routine within approved scope. Stop for owner review before integration.
