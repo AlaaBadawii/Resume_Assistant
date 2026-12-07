@@ -1,6 +1,6 @@
 # Compact project selection
 
-**Specification, technical plan, tasks and engineering decisions approved for implementation. Feature acceptance pending.**
+**Specification, technical plan, tasks and engineering decisions approved for implementation. The owner approved the implementation with non-blocking observations. Privacy-clean publication checks passed.**
 
 ## Problem and value
 

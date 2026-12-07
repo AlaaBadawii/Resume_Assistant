@@ -13,3 +13,5 @@ Implementation authorized. The investigation freezes the five comparison inputs 
 Tasks 1–5 implemented. The original five-scenario observations are frozen at the baseline checkpoint. Synthetic controls cover selection, policy replay, cache isolation, and the read-only review. Tasks 6–7 are in verification.
 
 Tasks 6–7 complete. All ten acceptance criteria have verification evidence. Status is IMPLEMENTED — AWAITING REVIEW. Remote publication is held separately at the privacy gate described in the [verification record](verification.md#final-gates-and-publication-decision).
+
+The owner subsequently approved the implementation with non-blocking observations. Privacy-clean publication checks passed. See the [publication record](verification.md#privacy-clean-publication) for the counterpart commits and fresh gates. Merge is a separate owner decision.
