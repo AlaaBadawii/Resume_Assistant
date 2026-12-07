@@ -1,6 +1,8 @@
 # PROJECT_STATUS.md — Resume_Assistant Development Handoff
 
-**Latest owner review.** Master validation received partial acceptance for source and publication integrity, snapshot/catalog identity, observed body/table fidelity, provenance, stale-artifact detection and lexical matching. Compact selection was declined. Canonical regeneration is unauthorized. The [selection remediation specification](../specs/features/evidence-selection-remediation/spec.md) awaits scope, plan and task approval.
+**Compact evidence selection — IMPLEMENTED — AWAITING REVIEW.** The owner approved the feature specification, plan, tasks and both search limits. Explicit compact plans use policy 2.1.0. The verification gates passed. Publication is held for an owner decision on privacy-sensitive inherited Git history. Acceptance and integration remain owner decisions. [Feature verification](../specs/features/evidence-selection-remediation/verification.md).
+
+**Previous Master validation review.** Master validation received partial acceptance for source and publication integrity, snapshot/catalog identity, observed body/table fidelity, provenance, stale-artifact detection and lexical matching. Compact selection was declined. Canonical regeneration is unauthorized. The [selection remediation specification](../specs/features/evidence-selection-remediation/spec.md) subsequently received implementation authorization.
 
 
 **Current owner decision — canonical-source continuation.** Engineering baseline APPROVED with non-blocking observations on temporary storage, XML warnings and reproducible isolation. The owner replaced the canonical DOCX. Local extraction and five actual-source scenarios are IMPLEMENTED — AWAITING REVIEW. Earlier staging and promotion gates are historical. Targeted planner review is recommended before canonical artifact regeneration. See the [mission findings](../specs/features/baseline-and-master-validation/verification.md#canonical-source-continuation).
@@ -11,7 +13,7 @@ Google Antigravity) and human reviewers. Update this file at the end of every
 mission. **This is a navigation aid — always verify claims against source
 code (see `AGENTS.md` §A).**
 
-Last updated: 2026-12-06. Stages A–E, Mission 3.3, and Phase 4 core generation (§O) are `APPROVED`. Phase 4.4 (§P), Phase 5 / 5.1 (§Q), the first-click PDF export and recruiter-filename fixes (§R), Stage 5 role alignment (§S), Stage 2 pasted-JD hardening (§T), Phase 6 grounded cover letters (§U), Stage 5 repair reliability/diagnostics (§V), and Stage 5 live-test hardening (§W) are `IMPLEMENTED — AWAITING REVIEW`. November 28 historical regression: **1,604 collected / 7 deselected / 1,597 passed / 0 failed / 11 existing warnings**.
+Last updated: 2026-12-07. Stages A–E, Mission 3.3, and Phase 4 core generation (§O) are `APPROVED`. Phase 4.4 (§P), Phase 5 / 5.1 (§Q), the first-click PDF export and recruiter-filename fixes (§R), Stage 5 role alignment (§S), Stage 2 pasted-JD hardening (§T), Phase 6 grounded cover letters (§U), Stage 5 repair reliability/diagnostics (§V), and Stage 5 live-test hardening (§W) are `IMPLEMENTED — AWAITING REVIEW`. November 28 historical regression: **1,604 collected / 7 deselected / 1,597 passed / 0 failed / 11 existing warnings**.
 
 ---
 

@@ -11,3 +11,5 @@ Implementation authorized. The investigation freezes the five comparison inputs 
 7. **Present acceptance evidence (AC-09–10).** Under authorized private verification scope, rerun all five controlled scenarios in isolated outputs. Compare original citations, eligible/selected support, excluded requirements, group identities/order, utilization and source-aware validation. Report regressions explicitly. Stop for owner acceptance; canonical regeneration and live document evaluation require separate decisions.
 
 Tasks 1–5 implemented. The original five-scenario observations are frozen at the baseline checkpoint. Synthetic controls cover selection, policy replay, cache isolation, and the read-only review. Tasks 6–7 are in verification.
+
+Tasks 6–7 complete. All ten acceptance criteria have verification evidence. Status is IMPLEMENTED — AWAITING REVIEW. Remote publication is held separately at the privacy gate described in the [verification record](verification.md#final-gates-and-publication-decision).

@@ -1,6 +1,8 @@
 # Roadmap and approval index
 
-**Latest owner review.** Master validation received partial acceptance for source and publication integrity, snapshot/catalog identity, observed body/table fidelity, provenance, stale-artifact detection and lexical matching. Compact selection was declined. Canonical regeneration is unauthorized. The [selection remediation specification](../features/evidence-selection-remediation/spec.md) awaits scope, plan and task approval.
+**Compact evidence selection — IMPLEMENTED — AWAITING REVIEW.** The owner approved the feature specification, plan, tasks and both search limits. Explicit compact plans use policy 2.1.0. The verification gates passed. Publication is held for an owner decision on privacy-sensitive inherited Git history. Acceptance and integration remain owner decisions. [Feature verification](../features/evidence-selection-remediation/verification.md).
+
+**Previous Master validation review.** Master validation received partial acceptance for source and publication integrity, snapshot/catalog identity, observed body/table fidelity, provenance, stale-artifact detection and lexical matching. Compact selection was declined. Canonical regeneration is unauthorized. The [selection remediation specification](../features/evidence-selection-remediation/spec.md) subsequently received implementation authorization.
 
 
 **Current owner decision — canonical-source continuation.** Engineering baseline APPROVED with non-blocking observations on temporary storage, XML warnings and reproducible isolation. The owner replaced the canonical DOCX. Local extraction and five actual-source scenarios are IMPLEMENTED — AWAITING REVIEW. Earlier staging and promotion gates are historical. Targeted planner review is recommended before canonical artifact regeneration. See the [mission findings](../features/baseline-and-master-validation/verification.md#canonical-source-continuation).
