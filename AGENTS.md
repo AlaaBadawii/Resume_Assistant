@@ -24,6 +24,31 @@ implementation. Engineering reports are claims, not facts — verify against
 source code. The progress file (`docs/PROJECT_STATUS.md`) is a navigation
 aid, not a substitute for inspecting source code.
 
+Read the [roadmap](specs/constitution/roadmap.md) for the current stopping
+point and the applicable feature specification before starting feature work.
+
+### Document authority and conflicting evidence
+
+The product owner decides scope, architecture, technology, changes to contracts,
+and acceptance. Agents inspect, propose, implement authorized work, and report
+evidence and deviations. Apply each source to the question it answers:
+
+- This file governs repository work. The constitution records the
+  [mission](specs/constitution/mission.md), [engineering principles](specs/constitution/principles.md),
+  [technology choices](specs/constitution/tech-stack.md), and roadmap.
+- An owner-approved feature specification defines the work authorized for that
+  feature. A roadmap entry expresses direction. Existing subsystem guides
+  retain their contracts until deliberately migrated into approved specs.
+- [PROJECT_STATUS.md](docs/PROJECT_STATUS.md) is the historical decision and
+  approval ledger. Use the dated decision for the exact deliverable in question.
+  Source and tests establish implemented behavior. A test run establishes only
+  what was exercised. The README describes operator workflows.
+
+When sources disagree, identify the affected requirement, cite both sources,
+and distinguish current behavior from the last explicit owner decision.
+Preserve the historical record. Refer unresolved scope, contract, or approval
+conflicts to the owner before proceeding with the affected work.
+
 ---
 
 ## B. Development Environment
@@ -53,6 +78,9 @@ Never print or expose secret values (including `.env` contents or API keys).
 
 Do not send personal resume information to external services unless
 explicitly authorized for the assigned mission.
+For private live-provider use, that authorization must cover the endpoint
+and permitted data scope. Check the document-specific outbound boundaries in
+the [principles](specs/constitution/principles.md) before any such run.
 
 ---
 
@@ -83,7 +111,9 @@ Agents must:
   modifications).
 - Run relevant regression tests.
 - Document known limitations.
-- Update `docs/PROJECT_STATUS.md` after completing their assigned work.
+- Update `docs/PROJECT_STATUS.md` after completing assigned work within the
+  authorized file scope. If the owner restricts edits to other files, report
+  the handoff and stopping point in the authorized deliverable.
 
 Never mark a mission as human-approved merely because implementation and
 tests passed.
@@ -97,6 +127,31 @@ Use these statuses:
 - `BLOCKED`
 
 Only an explicit human approval can change a mission to `APPROVED`.
+
+### Feature specifications and acceptance
+
+Use `specs/features/<feature-id>/` for feature work. Retain an existing mission
+or phase identifier where applicable. A single short Markdown file may hold
+requirements, criteria, plan, tasks, and evidence. Split it only when the
+feature needs it. Keep trivial changes proportionate.
+
+1. Inspect the existing implementation, callers, tests, and inherited contracts.
+2. Define requirements, scope, and exclusions.
+3. Set measurable acceptance criteria, including relevant failure paths.
+4. Propose the implementation plan.
+5. Break the plan into verifiable tasks.
+6. Obtain one explicit owner approval covering requirements, scope, plan, and tasks.
+7. Implement the approved scope. Routine tasks within it use that approval.
+8. Run relevant verification within the authorized data and network boundaries.
+9. Present evidence against each criterion, with commands, results, limitations,
+   and deviations. Distinguish software checks from judgments of output quality.
+10. Record `IMPLEMENTED — AWAITING REVIEW` and obtain explicit owner acceptance
+    before changing the feature to `APPROVED`.
+
+Seek renewed approval before a material change to scope, architecture,
+dependencies, schemas or migrations, security or privacy boundaries, or an
+existing engineering contract. Identify the change and its impact so the
+owner can decide it without reopening routine tasks.
 
 ---
 

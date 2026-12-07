@@ -1,15 +1,38 @@
 # PROJECT_STATUS.md — Resume_Assistant Development Handoff
 
+**Latest owner review.** Master validation received partial acceptance for source and publication integrity, snapshot/catalog identity, observed body/table fidelity, provenance, stale-artifact detection and lexical matching. Compact selection was declined. Canonical regeneration is unauthorized. The [selection remediation specification](../specs/features/evidence-selection-remediation/spec.md) awaits scope, plan and task approval.
+
+
+**Current owner decision — canonical-source continuation.** Engineering baseline APPROVED with non-blocking observations on temporary storage, XML warnings and reproducible isolation. The owner replaced the canonical DOCX. Local extraction and five actual-source scenarios are IMPLEMENTED — AWAITING REVIEW. Earlier staging and promotion gates are historical. Targeted planner review is recommended before canonical artifact regeneration. See the [mission findings](../specs/features/baseline-and-master-validation/verification.md#canonical-source-continuation).
+
+
 Single source of truth for project handoff across coding agents (OpenCode,
 Google Antigravity) and human reviewers. Update this file at the end of every
 mission. **This is a navigation aid — always verify claims against source
 code (see `AGENTS.md` §A).**
 
-Last updated: 2026-11-28. Stages A–E, Mission 3.3, and Phase 4 core generation (§O) are `APPROVED`. Phase 4.4 (§P), Phase 5 / 5.1 (§Q), the first-click PDF export and recruiter-filename fixes (§R), Stage 5 role alignment (§S), Stage 2 pasted-JD hardening (§T), Phase 6 grounded cover letters (§U), Stage 5 repair reliability/diagnostics (§V), and Stage 5 live-test hardening (§W) are `IMPLEMENTED — AWAITING REVIEW`. Latest authorized regression: **1,604 collected / 7 deselected / 1,597 passed / 0 failed / 11 existing warnings**.
+Last updated: 2026-12-06. Stages A–E, Mission 3.3, and Phase 4 core generation (§O) are `APPROVED`. Phase 4.4 (§P), Phase 5 / 5.1 (§Q), the first-click PDF export and recruiter-filename fixes (§R), Stage 5 role alignment (§S), Stage 2 pasted-JD hardening (§T), Phase 6 grounded cover letters (§U), Stage 5 repair reliability/diagnostics (§V), and Stage 5 live-test hardening (§W) are `IMPLEMENTED — AWAITING REVIEW`. November 28 historical regression: **1,604 collected / 7 deselected / 1,597 passed / 0 failed / 11 existing warnings**.
 
 ---
 
 ## A. Project Overview
+
+**December 6, 2026 — SDD foundation owner acceptance.** The owner explicitly
+accepted the five foundation files (`APPROVED` with non-blocking observations).
+NBO-01 calls for reconciling subsystem guides as affected features are revisited.
+NBO-02 requires persistent tasks, decisions, findings, and verification evidence
+for substantial missions. NBO-03 preserves the November 28 run as historical.
+The owner authorized the bounded [baseline and Master validation mission](../specs/features/baseline-and-master-validation/verification.md).
+Pending application implementations retain their separate review gates.
+
+**December 6 verification.** The fresh synthetic baseline at `c26b020`
+collected 1,604 tests, with 1,597 passed, 7 private cases deselected, 0 failed,
+0 skipped and 11 existing python-docx warnings. The focused selection passed
+193/193. The mission record includes the socket boundary, the missing
+`/tmp/opencode` publication-fixture prerequisite, and the successful full rerun.
+The baseline report is `IMPLEMENTED — AWAITING REVIEW`. Staged extraction,
+five scenarios against the actual updated Master, and promotion are `BLOCKED`
+because the designated staged DOCX was absent. No canonical artifact changed.
 
 **Objective.** A local Master Resume-driven application that generates
 job-tailored, ATS-friendly resumes from traceable candidate evidence. The
