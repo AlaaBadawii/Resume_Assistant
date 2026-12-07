@@ -1,5 +1,12 @@
 # PROJECT_STATUS.md — Resume_Assistant Development Handoff
 
+**Vision-driven SDD — IMPLEMENTED — AWAITING LOCAL REVIEW.**
+Current lifecycle/navigation is authoritative in [feature index](../specs/features/README.md).
+Start fresh sessions at [specs/README.md](../specs/README.md).
+This ledger preserves historical decision scope. The foundation inherits local
+push-skill review and keeps compact scoring/version and privacy decisions open.
+
+
 **Controlled Git publication — IMPLEMENTED — AWAITING LOCAL REVIEW.** Local implementation and commits stop for owner code review. Only explicit invocation of the repository push skill authorizes exact-commit publication. [Skill verification](../specs/features/controlled-git-publication/verification.md).
 
 **Compact evidence selection — IMPLEMENTED — AWAITING REVIEW.** Publication at `dd7d247` was independently confirmed. Final owner acceptance is pending. Review Finding 01 identified a material scoring conformance question. A correction and historical-policy decision await owner approval. The clean branch remains `feature/evidence-selection-remediation-clean`. [Feature verification](../specs/features/evidence-selection-remediation/verification.md).

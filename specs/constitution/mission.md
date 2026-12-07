@@ -25,7 +25,7 @@ Resume Assistant will grow from an evidence-driven resume generator into a perso
 | Review, correct, and submit | Human review is mandatory. The owner can inspect the preview and correct an exported DOCX externally. An external edit needs a fresh factual and final-document review. Interactive correction requires a separately approved feature specification. The owner submits applications manually. |
 | Find past work | Local files preserve generated runs. Minimal application history and tracking may follow when actual usage justifies them. Application tracking requires a separately approved feature specification. |
 
-Release 1 uses the existing local interface and CLI. The [roadmap](roadmap.md) identifies the approval record for each delivery milestone.
+Release 1 uses the existing local interface and CLI. The [roadmap](../roadmap.md) identifies the approval record for each delivery milestone.
 
 ## Release 2 — AI Career Copilot
 

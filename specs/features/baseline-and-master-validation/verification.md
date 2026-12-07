@@ -1,5 +1,10 @@
 # Engineering baseline and canonical Master Resume validation
 
+**Historical engineering record.** The latest remediation state is
+[CHANGES REQUESTED](../evidence-selection-remediation/spec.md).
+Earlier stopping points below retain their dated evidence and are superseded
+for current navigation by the [feature index](../README.md).
+
 **Latest owner review.** Master validation received partial acceptance for source and publication integrity, snapshot/catalog identity, observed body/table fidelity, provenance, stale-artifact detection and lexical matching. Compact selection was declined. Canonical regeneration is unauthorized. The [selection remediation specification](../evidence-selection-remediation/spec.md) awaits scope, plan and task approval.
 
 

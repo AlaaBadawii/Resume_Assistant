@@ -1,6 +1,6 @@
 # Engineering principles
 
-These principles govern changes to the evidence-driven workflow. The [roadmap](roadmap.md) records which implementations have owner acceptance. Material changes to a contract follow the approval rules in [AGENTS.md](../../AGENTS.md).
+These principles govern changes to the evidence-driven workflow. The [roadmap](../roadmap.md) records which implementations have owner acceptance. Material changes to a contract follow the approval rules in [AGENTS.md](../../AGENTS.md).
 
 ## Factual integrity and provenance
 

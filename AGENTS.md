@@ -12,7 +12,8 @@ explicit, reviewed changes.
 Before starting any mission, every agent must:
 
 1. Read `AGENTS.md` (this file).
-2. Read `docs/PROJECT_STATUS.md`.
+2. Read [specs/README.md](specs/README.md) and follow its targeted onboarding.
+   Read the cited decision-ledger sections when approval evidence is needed.
 3. Inspect the actual project structure.
 4. Inspect the current Git status.
 5. Inspect the existing implementation relevant to the assigned task.
@@ -24,7 +25,7 @@ implementation. Engineering reports are claims, not facts — verify against
 source code. The progress file (`docs/PROJECT_STATUS.md`) is a navigation
 aid, not a substitute for inspecting source code.
 
-Read the [roadmap](specs/constitution/roadmap.md) for the current stopping
+Read the [roadmap](specs/roadmap.md) for the current stopping
 point and the applicable feature specification before starting feature work.
 
 ### Document authority and conflicting evidence
@@ -118,23 +119,29 @@ Agents must:
 Never mark a mission as human-approved merely because implementation and
 tests passed.
 
-Use these statuses:
-
-- `NOT STARTED`
-- `IN PROGRESS`
-- `IMPLEMENTED — AWAITING LOCAL REVIEW`
-- `IMPLEMENTED — AWAITING REVIEW` (published, independent review pending)
-- `APPROVED`
-- `BLOCKED`
+Use the [feature lifecycle](specs/engineering/lifecycle.md) for current states
+and transition authority. Preserve original status words in historical records.
+Only the owner grants implementation approval, exact-commit publication authority,
+final acceptance and merge authorization.
 
 Only an explicit human approval can change a mission to `APPROVED`.
 
 ### Feature specifications and acceptance
 
-Use `specs/features/<feature-id>/` for feature work. Retain an existing mission
-or phase identifier where applicable. A single short Markdown file may hold
-requirements, criteria, plan, tasks, and evidence. Split it only when the
-feature needs it. Keep trivial changes proportionate.
+Use stable IDs under `specs/features/<feature-id>/`. Every new feature has
+requirements.md for behavior, spec.md for approach and ordered tasks, and
+validation.md for planned checks and actual evidence. Use [templates](specs/templates/).
+Keep legacy records and approval scope intact. Link detailed historical files.
+
+Before selecting work, read the constitution, roadmap and feature index. Inspect
+the next incomplete dependency-ready milestone and its relevant implementation.
+Decompose oversized work into independently testable, reviewable features. Record
+their parent, dependencies, order and status in the feature index. Select one
+actionable feature and prepare its complete package. Resolve material ambiguities
+and stop for owner approval. A roadmap entry or feature proposal grants no
+implementation authority. Finish applicable review/integration gates before
+starting another feature. For an owner-named feature, check dependencies and
+document the sequence override.
 
 1. Inspect the existing implementation, callers, tests, and inherited contracts.
 2. Define requirements, scope, and exclusions.
@@ -155,7 +162,7 @@ feature needs it. Keep trivial changes proportionate.
     [push skill](.agents/skills/push/SKILL.md), bound to the exact reviewed commit.
     Implementation approval does not grant publication approval. Any change to
     the reviewed commit requires renewed review before publication.
-13. Published features enter `IMPLEMENTED — AWAITING REVIEW`. Obtain independent
+13. Published features enter `PUBLISHED — AWAITING INDEPENDENT REVIEW`. Obtain independent
     GitHub review of the published changes, supply commit-pinned review links,
     and obtain explicit final owner acceptance before marking `APPROVED`.
 14. Obtain separate explicit owner authorization before merging into main.
