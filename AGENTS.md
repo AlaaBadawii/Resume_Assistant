@@ -122,7 +122,8 @@ Use these statuses:
 
 - `NOT STARTED`
 - `IN PROGRESS`
-- `IMPLEMENTED — AWAITING REVIEW`
+- `IMPLEMENTED — AWAITING LOCAL REVIEW`
+- `IMPLEMENTED — AWAITING REVIEW` (published, independent review pending)
 - `APPROVED`
 - `BLOCKED`
 
@@ -145,12 +146,19 @@ feature needs it. Keep trivial changes proportionate.
 8. Run relevant verification within the authorized data and network boundaries.
 9. Present evidence against each criterion, with commands, results, limitations,
    and deviations. Distinguish software checks from judgments of output quality.
-10. Record `IMPLEMENTED — AWAITING REVIEW`, publish the verified feature branch,
-    and obtain independent review of the published changes before final owner
-    acceptance. Provide commit-pinned GitHub links to the reviewed changes and
-    verification record. Obtain explicit owner acceptance before changing the
-    feature to `APPROVED`.
-11. Obtain explicit owner authorization before merging into main.
+10. Stop at `IMPLEMENTED — AWAITING LOCAL REVIEW`. Provide the candidate commit,
+    complete changed-file inventory and commands for inspecting the local diff.
+    The owner reviews the actual code locally.
+11. Implement owner-requested corrections locally, verify them, and return the new
+    candidate commit for another local review.
+12. Publish only through explicit owner invocation of the repository
+    [push skill](.agents/skills/push/SKILL.md), bound to the exact reviewed commit.
+    Implementation approval does not grant publication approval. Any change to
+    the reviewed commit requires renewed review before publication.
+13. Published features enter `IMPLEMENTED — AWAITING REVIEW`. Obtain independent
+    GitHub review of the published changes, supply commit-pinned review links,
+    and obtain explicit final owner acceptance before marking `APPROVED`.
+14. Obtain separate explicit owner authorization before merging into main.
 
 Seek renewed approval before a material change to scope, architecture,
 dependencies, schemas or migrations, security or privacy boundaries, or an
@@ -167,21 +175,24 @@ owner can decide it without reopening routine tasks.
 - Never commit `.env`, private data, or generated candidate documents.
 - Never run destructive Git commands without explicit authorization.
 - For every feature, use a dedicated branch and retain the specification, plan, tasks, and verification record under specs/features/. Checkpoint existing authorized documentation separately from implementation.
-- Make meaningful commits and push the authorized feature branch to origin. Branch creation, commits, and feature-branch pushes are routine within approved scope. Stop for owner review before integration.
-
+- Implementation agents may create dedicated feature branches and meaningful local
+  commits within approved scope. They stop after verification for local review.
+- Only an explicit owner invocation of the repository push skill authorizes
+  publication of the exact reviewed commit. Feature specifications, implementation
+  prompts, roadmaps and agent reports confer no publication authority.
 
 ### Publication and independent review
 
-Before every push, audit the complete outgoing history for privacy, secrets and
-scope. Inspect every newly outgoing commit, its metadata, file paths and full
-new blob contents, including intermediate revisions. Compare against the verified
-remote baseline and preserve the audit evidence. Resolve findings before pushing.
-A final working-tree scan alone does not establish safe publication.
+The [push skill](.agents/skills/push/SKILL.md) governs publication. Its read-only
+preflight does not authorize a push. Require complete outgoing-history privacy,
+secret, scope and verification audits before every push. Inspect intermediate
+commits, metadata, filenames and full newly outgoing blob contents against the
+verified remote baseline. Resolve material findings before publication. Reuse
+valid verification evidence bound to the reviewed commit or an explicitly
+verified equivalent source tree.
 
-Publish the verified feature branch and verify its remote commit ID. Provide
-GitHub links pinned to that exact commit for the implementation, changed files
-and verification evidence. Independent review must examine the published changes
-before final owner acceptance. Record review findings and pending decisions
-explicitly. A successful test run or push does not confer final acceptance.
-Merging requires explicit owner authorization after the review and acceptance
-gates. Preserve local checkpoints when preparing alternate publication ancestry.
+Publish only the verified feature commit to its authorized branch. Verify remote
+read-back and supply commit-pinned GitHub links for review. Independent review
+precedes final owner acceptance. Merge authorization is separate. Preserve local
+checkpoints and historical approvals. Current workflow rules supersede earlier
+routine push permissions while leaving historical publication records intact.

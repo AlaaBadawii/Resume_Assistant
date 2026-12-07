@@ -1,5 +1,7 @@
 # PROJECT_STATUS.md — Resume_Assistant Development Handoff
 
+**Controlled Git publication — IMPLEMENTED — AWAITING LOCAL REVIEW.** Local implementation and commits stop for owner code review. Only explicit invocation of the repository push skill authorizes exact-commit publication. [Skill verification](../specs/features/controlled-git-publication/verification.md).
+
 **Compact evidence selection — IMPLEMENTED — AWAITING REVIEW.** Publication at `dd7d247` was independently confirmed. Final owner acceptance is pending. Review Finding 01 identified a material scoring conformance question. A correction and historical-policy decision await owner approval. The clean branch remains `feature/evidence-selection-remediation-clean`. [Feature verification](../specs/features/evidence-selection-remediation/verification.md).
 
 **Previous Master validation review.** Master validation received partial acceptance for source and publication integrity, snapshot/catalog identity, observed body/table fidelity, provenance, stale-artifact detection and lexical matching. Compact selection was declined. Canonical regeneration is unauthorized. The [selection remediation specification](../specs/features/evidence-selection-remediation/spec.md) subsequently received implementation authorization.
