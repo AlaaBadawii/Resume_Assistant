@@ -557,6 +557,7 @@ def run_resume_pipeline(
                 page_size=page_size,
                 strict_metrics=strict_metrics,
                 user_instructions=sanitized_instructions,
+                max_repair_attempts=2,
             ),
             sleep_fn=sleep_fn,
         )
@@ -728,6 +729,7 @@ def run_cover_letter_pipeline(
                 output_docx_path=cover_letter_docx_path,
                 output_pdf_path=cover_letter_pdf_path,
                 page_size=page_size,
+                max_repair_attempts=2,
             ),
             sleep_fn=sleep_fn,
         )

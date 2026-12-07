@@ -878,6 +878,7 @@ def _build_llm_input(
                 'entry_id': entry_alias(entry.entry_id),
                 'identity_evidence_id': alias(identity) if identity in entry_ids else None,
                 'selected_evidence_ids': [alias(identifier) for identifier in entry_ids],
+                'allowed_evidence_ids': [alias(identifier) for identifier in entry_ids],
                 'evidence': evidence(entry_ids),
             })
         if not section_ids and not entries:
@@ -1509,6 +1510,25 @@ def _resolve_payload_aliases(
         ) from None
 
 
+def _dedupe_repair_details(
+    details: Iterable[dict[str, str]],
+) -> list[dict[str, str]]:
+    '''Drop identical (code, location, message) entries, preserving order.'''
+    unique = []
+    seen = set()
+    for detail in details:
+        key = (
+            detail.get('code'),
+            detail.get('location'),
+            detail.get('message'),
+        )
+        if key in seen:
+            continue
+        seen.add(key)
+        unique.append(detail)
+    return unique
+
+
 def _validation_repair_details(
     report: GroundingValidationReport,
     *,
@@ -1573,10 +1593,33 @@ def _validation_repair_details(
                         entry_alias = hydrated.entry_alias_by_id.get(
                             entry.entry_id, entry.entry_id
                         )
-                        message += (
-                            f' Cite ONLY aliases from {entry_alias}'
-                            ' selected_evidence_ids in ordered_sections.'
+                        planned_entry = next(
+                            (
+                                candidate
+                                for section in plan.ordered_sections
+                                for candidate in section.entries
+                                if candidate.entry_id == entry.entry_id
+                            ),
+                            None,
                         )
+                        allowed_aliases = (
+                            [
+                                hydrated.evidence_alias_by_id[identifier]
+                                for identifier in planned_entry.selected_evidence_ids
+                                if identifier in hydrated.evidence_alias_by_id
+                            ]
+                            if planned_entry is not None else []
+                        )
+                        if allowed_aliases:
+                            message += (
+                                f' Cite ONLY aliases from {entry_alias}: '
+                                f'[{", ".join(allowed_aliases)}].'
+                            )
+                        else:
+                            message += (
+                                f' Cite ONLY aliases from {entry_alias}'
+                                ' allowed_evidence_ids in ordered_sections.'
+                            )
             elif finding.code == 'section_order_mismatch' and planned_order:
                 message += f' Emit sections in exact plan order: {planned_order}.'
         details.append({
@@ -1584,6 +1627,7 @@ def _validation_repair_details(
             'location': finding.location,
             'message': message,
         })
+    details = _dedupe_repair_details(details)
     return details[:20] or [{'code': 'validation_error', 'location': 'payload'}]
 
 
@@ -1591,7 +1635,7 @@ def _sanitize_repair_details(
     details: Iterable[dict[str, str]],
 ) -> list[dict[str, str]]:
     sanitized = []
-    for detail in list(details)[:20]:
+    for detail in _dedupe_repair_details(details):
         item = {}
         for key in ('code', 'location', 'message'):
             value = detail.get(key)
@@ -1604,7 +1648,8 @@ def _sanitize_repair_details(
             item[key] = text
         if item:
             sanitized.append(item)
-    return sanitized or [{'code': 'validation_error', 'location': 'payload'}]
+    sanitized = _dedupe_repair_details(sanitized)
+    return sanitized[:20] or [{'code': 'validation_error', 'location': 'payload'}]
 
 
 def _repair_input(original_input: str, details: Iterable[dict[str, str]]) -> str:
@@ -1613,11 +1658,14 @@ def _repair_input(original_input: str, details: Iterable[dict[str, str]]) -> str
         {
             'errors': sanitized,
             'repair_guidance': (
-                'Cite ONLY aliases from the exact target entry selected_evidence_ids '
-                'for entry bullets (never from any other entry), use each supplied '
-                'entry_id at most once (never duplicate or split an entry_id across '
-                'multiple entries), for any skill listed in prioritized_skills cite '
-                'ONLY its exact matched_evidence_ids from prioritized_skills, and for '
+                'Make ONLY targeted edits at the listed error locations. Preserve '
+                'every valid section, entry, bullet, skill, and citation that is not '
+                'listed as failing; do not rewrite or restyle valid content. Cite ONLY '
+                'aliases from the exact target entry allowed_evidence_ids for entry '
+                'bullets (never from any other entry), use each supplied entry_id at '
+                'most once (never duplicate or split an entry_id across multiple '
+                'entries), for any skill listed in prioritized_skills cite ONLY its '
+                'exact matched_evidence_ids from prioritized_skills, and for '
                 'supporting skills verify the exact SK... or E... alias whose '
                 'original_content verbatim contains skill_text (or omit the skill).'
             ),
@@ -1682,13 +1730,20 @@ def _normalize_language_sections(payload: TailoredResumePayload) -> TailoredResu
 
 
 class ResumeGenerator:
-    '''One provider call plus at most one bounded repair retry.'''
+    '''One provider call plus bounded repair retries (default: one).'''
 
     def __init__(
-        self, client: AgentRouterClient, *, strict_metrics: bool = False
+        self,
+        client: AgentRouterClient,
+        *,
+        strict_metrics: bool = False,
+        max_repair_attempts: int = 1,
     ) -> None:
+        if type(max_repair_attempts) is not int or max_repair_attempts < 0:
+            raise ValueError('max_repair_attempts must be a non-negative integer.')
         self._client = client
         self._strict_metrics = strict_metrics
+        self._max_repair_attempts = max_repair_attempts
 
     def _attempt(
         self,
@@ -1746,24 +1801,35 @@ class ResumeGenerator:
         hydrated = hydrate_plan_evidence(
             plan, catalog, snapshot, manifest, user_instructions=user_instructions,
         )
-        try:
-            payload, report = self._attempt(
-                hydrated.llm_input_text, plan, catalog, hydrated
-            )
-        except ResumeGenerationError as error:
-            repair_text = _repair_input(
-                hydrated.llm_input_text,
-                error.repair_details
-                or [{'code': 'validation_error', 'location': 'payload'}],
-            )
+        input_text = hydrated.llm_input_text
+        for attempt in range(self._max_repair_attempts + 1):
             try:
                 payload, report = self._attempt(
-                    repair_text, plan, catalog, hydrated
+                    input_text, plan, catalog, hydrated
                 )
-            except ResumeGenerationError:
-                raise ResumeGenerationError(
-                    'Provider output failed validation after one repair retry.'
-                ) from None
+                break
+            except ResumeGenerationError as error:
+                if attempt >= self._max_repair_attempts:
+                    if self._max_repair_attempts == 1:
+                        message = (
+                            'Provider output failed validation after one repair retry.'
+                        )
+                    else:
+                        message = (
+                            'Provider output failed validation after '
+                            f'{self._max_repair_attempts} repair attempts.'
+                        )
+                    raise ResumeGenerationError(
+                        message,
+                        repair_details=_sanitize_repair_details(
+                            error.repair_details
+                        ),
+                    ) from None
+                input_text = _repair_input(
+                    hydrated.llm_input_text,
+                    error.repair_details
+                    or [{'code': 'validation_error', 'location': 'payload'}],
+                )
         return TailoredResumeArtifact(
             schema_version=RESUME_GENERATION_SCHEMA_VERSION,
             prompt_version=RESUME_GENERATION_PROMPT_VERSION,
@@ -1784,8 +1850,13 @@ def generate_tailored_resume(
     *,
     strict_metrics: bool = False,
     user_instructions: Optional[str] = None,
+    max_repair_attempts: int = 1,
 ) -> TailoredResumeArtifact:
     '''Backward-compatible wrapper around :class:`ResumeGenerator`.'''
-    return ResumeGenerator(client, strict_metrics=strict_metrics).generate(
+    return ResumeGenerator(
+        client,
+        strict_metrics=strict_metrics,
+        max_repair_attempts=max_repair_attempts,
+    ).generate(
         plan, catalog, snapshot, manifest, user_instructions=user_instructions,
     )

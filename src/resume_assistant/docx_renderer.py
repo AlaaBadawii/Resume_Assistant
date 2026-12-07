@@ -135,6 +135,13 @@ _FULL_MONTH_PATTERN = re.compile(
     r'\b(' + '|'.join(_MONTH_ABBREVIATIONS) + r')\b',
     re.IGNORECASE,
 )
+_MONTH_RANGE_DASH_PATTERN = re.compile(
+    r'(\b(?:' + '|'.join(_MONTH_ABBREVIATIONS) + r')\b(?:\s+\d{4})?)'
+    r'\s*[-–—]\s*'
+    r'(\b(?:' + '|'.join(_MONTH_ABBREVIATIONS) + r')\b(?:\s+\d{4})?)',
+    re.IGNORECASE,
+)
+_PUNCT_ONLY_PATTERN = re.compile(r'^[\s|:;,\-–—·./\\]+$')
 
 
 class DocxRenderError(ValueError):
@@ -332,7 +339,11 @@ def add_hyperlink(paragraph, url: str, text: str) -> None:
 
 
 def _render_contact_header(doc, contact_lines: list[str]) -> None:
-    items = [line.strip() for line in contact_lines if line.strip()]
+    items = [
+        cleaned
+        for line in contact_lines
+        if (cleaned := _clean_fragment(line))
+    ]
     if not items:
         return
     primary = [item for item in items if not _is_link_contact(item)]
@@ -359,7 +370,7 @@ def _render_contact_header(doc, contact_lines: list[str]) -> None:
 
 
 def _append_unique_part(parts: list[str], value: str, existing: str) -> None:
-    cleaned = value.strip()
+    cleaned = _clean_fragment(value)
     if not cleaned:
         return
     lowered = cleaned.casefold()
@@ -368,6 +379,25 @@ def _append_unique_part(parts: list[str], value: str, existing: str) -> None:
     if any(lowered == part.casefold() for part in parts):
         return
     parts.append(cleaned)
+
+
+def _clean_fragment(value: str) -> str:
+    cleaned = (value or '').strip().strip('|').strip()
+    if not cleaned or _PUNCT_ONLY_PATTERN.fullmatch(cleaned):
+        return ''
+    return cleaned
+
+
+def _clean_skill_text(value: str) -> str:
+    return _clean_fragment(value).rstrip('.;,').rstrip()
+
+
+def _normalize_rendered_dates(dates: str) -> str:
+    normalized = _MONTH_RANGE_DASH_PATTERN.sub(
+        lambda match: f'{match.group(1)} - {match.group(2)}',
+        dates or '',
+    )
+    return _abbreviate_month_names(normalized)
 
 
 def _has_entry_content(entry: GeneratedEntry) -> bool:
@@ -471,12 +501,16 @@ def _render_entry(
 ) -> None:
     active_spec = spec or _COMPACT_TIERS[0]
     base_pt = active_spec['body_pt']
-    title = entry.title.strip()
-    organization = (entry.organization or '').strip()
-    dates = (entry.dates or '').strip()
-    location = (entry.location or '').strip()
-    meta = (entry.meta or '').strip()
-    bullets = [bullet.text.strip() for bullet in entry.bullets if bullet.text.strip()]
+    title = _clean_fragment(entry.title)
+    organization = _clean_fragment(entry.organization or '')
+    dates = _normalize_rendered_dates((entry.dates or '').strip())
+    location = _clean_fragment(entry.location or '')
+    meta = _clean_fragment(entry.meta or '')
+    bullets = [
+        cleaned
+        for bullet in entry.bullets
+        if (cleaned := _clean_fragment(bullet.text))
+    ]
 
     head = title
     if organization and organization.casefold() not in head.casefold():
@@ -526,13 +560,22 @@ def _render_entry(
 
 
 def _format_language_entry(entry: GeneratedEntry) -> str:
-    title = entry.title.strip()
+    title = _clean_fragment(entry.title)
     detail_parts: list[str] = []
-    for value in (entry.meta, entry.organization, entry.dates, entry.location):
-        cleaned = (value or '').strip()
+    for value in (
+        entry.meta,
+        entry.organization,
+        _normalize_rendered_dates(entry.dates or ''),
+        entry.location,
+    ):
+        cleaned = _clean_fragment(value or '')
         if cleaned and cleaned.casefold() not in title.casefold():
             detail_parts.append(cleaned)
-    bullets = [bullet.text.strip() for bullet in entry.bullets if bullet.text.strip()]
+    bullets = [
+        cleaned
+        for bullet in entry.bullets
+        if (cleaned := _clean_fragment(bullet.text))
+    ]
     if title.casefold() in ('languages', 'language', 'spoken languages') and bullets:
         return ' · '.join(dict.fromkeys(bullets))
     for bullet in bullets:
@@ -586,9 +629,14 @@ def build_document(
 
     groups = []
     for group in content.skill_groups:
-        skills = [item.skill_text.strip() for item in group.skills if item.skill_text.strip()]
-        if skills:
-            groups.append((group.group_name.strip(), skills))
+        group_name = _clean_fragment(group.group_name)
+        skills = [
+            cleaned
+            for item in group.skills
+            if (cleaned := _clean_skill_text(item.skill_text))
+        ]
+        if group_name and skills:
+            groups.append((group_name, skills))
     if groups:
         _add(doc, 'TECHNICAL SKILLS', 'Resume Section Heading')
         for group_name, skills in groups:
@@ -597,7 +645,7 @@ def build_document(
             paragraph.paragraph_format.line_spacing = spec['tight_line_spacing']
             label_run = paragraph.add_run(f'{group_name}: ')
             label_run.bold = True
-            paragraph.add_run(' · '.join(skills))
+            paragraph.add_run(' · '.join(dict.fromkeys(skills)))
 
     for generated in content.sections:
         if generated.section_id in _NON_SECTION_OUTPUTS:

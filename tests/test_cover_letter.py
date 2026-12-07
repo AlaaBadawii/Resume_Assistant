@@ -463,6 +463,52 @@ def test_repeated_invalid_response_stops_without_echoing_rejected_values(prepare
         assert private not in repair
 
 
+def test_exhausted_cover_letter_repair_preserves_final_sanitized_details(
+    prepared_bundle,
+):
+    plan, catalog, snapshot, manifest = prepared_bundle
+    transport = OfflineResponsesTransport()
+    transport.responses = [
+        'not valid json',
+        {'unexpected_provider_field': 'value'},
+    ]
+    client = AgentRouterClient(LLMConfig('offline-only'), http_post=transport)
+
+    with pytest.raises(
+        CoverLetterGenerationError, match='one repair retry'
+    ) as excinfo:
+        CoverLetterGenerator(client).generate(plan, catalog, snapshot, manifest)
+
+    assert len(transport.calls) == 2
+    codes = {detail['code'] for detail in excinfo.value.repair_details}
+    assert 'extra_forbidden' in codes
+    assert 'invalid_json' not in codes
+
+
+def test_cover_letter_max_repair_attempts_two_recovers_after_distinct_failures(
+    prepared_bundle,
+):
+    plan, catalog, snapshot, manifest = prepared_bundle
+    hydrated = hydrate_plan_evidence(plan, catalog, snapshot, manifest)
+    valid = _cover_letter_json_from_input(hydrated.llm_input_text)
+    transport = OfflineResponsesTransport()
+    transport.responses = [
+        'not valid json',
+        {'unexpected_provider_field': 'value'},
+        valid,
+    ]
+    client = AgentRouterClient(LLMConfig('offline-only'), http_post=transport)
+
+    artifact = CoverLetterGenerator(
+        client, max_repair_attempts=2
+    ).generate(plan, catalog, snapshot, manifest)
+
+    assert artifact.validation.traceability_verified is True
+    assert len(transport.calls) == 3
+    for call in transport.calls[1:]:
+        assert 'Make ONLY targeted edits' in call['payload']['input']
+
+
 def test_letter_withholds_private_job_context_and_greets_generic_team(prepared_bundle):
     plan, catalog, snapshot, manifest = prepared_bundle
     job = plan.target_job_context.model_copy(update={'role_title': CONTACT_EMAIL, 'company_name': NAME})

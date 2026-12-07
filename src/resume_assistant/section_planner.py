@@ -1140,13 +1140,31 @@ class SectionPlanner:
                 )
             )
 
-        ranked_sections = sorted(
-            ordered_sections,
-            key=lambda section: (
-                min(_evidence_priority(evidence_id) for evidence_id in section.selected_evidence_ids),
-                section_order.index(section.section_id),
-            ),
+        section_priorities = {
+            section.section_id: min(
+                _evidence_priority(evidence_id)
+                for evidence_id in section.selected_evidence_ids
+            )
+            for section in ordered_sections
+        }
+        low_direct_overlap = all(
+            priority >= 3 for priority in section_priorities.values()
         )
+
+        def _section_rank(section):
+            transferable = (
+                0
+                if low_direct_overlap
+                and section.section_id in ('education', 'certifications')
+                else 1
+            )
+            return (
+                section_priorities[section.section_id],
+                transferable,
+                section_order.index(section.section_id),
+            )
+
+        ranked_sections = sorted(ordered_sections, key=_section_rank)
         kept_sections = {section.section_id for section in ranked_sections[: self.budgets.max_output_sections]}
         for section in ordered_sections:
             if section.section_id not in kept_sections:

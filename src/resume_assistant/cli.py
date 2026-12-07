@@ -527,6 +527,7 @@ def run_generate_resume(
     page_size: str = docx_renderer.DEFAULT_PAGE_SIZE,
     strict_metrics: bool = False,
     user_instructions: str | None = None,
+    max_repair_attempts: int = 1,
 ) -> tuple[Path, Path | None, TailoredResumeArtifact]:
     if output_docx_path is None and output_pdf_path is None:
         raise ExtractionConfigurationError(
@@ -606,6 +607,7 @@ def run_generate_resume(
             client,
             strict_metrics=strict_metrics,
             user_instructions=user_instructions,
+            max_repair_attempts=max_repair_attempts,
         )
 
         payload = artifact.model_dump_json(indent=2, warnings='error')
@@ -658,6 +660,7 @@ def run_generate_cover_letter(
     output_pdf_path: Path | None = None,
     *,
     page_size: str = docx_renderer.DEFAULT_PAGE_SIZE,
+    max_repair_attempts: int = 1,
 ) -> tuple[Path, Path | None, CoverLetterArtifact]:
     if output_docx_path is None and output_pdf_path is None:
         raise ExtractionConfigurationError(
@@ -736,6 +739,7 @@ def run_generate_cover_letter(
             snapshot,
             manifest,
             client,
+            max_repair_attempts=max_repair_attempts,
         )
 
         payload = artifact.model_dump_json(indent=2, warnings='error')
