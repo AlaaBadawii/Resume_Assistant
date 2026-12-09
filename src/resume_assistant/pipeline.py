@@ -30,7 +30,7 @@ from resume_assistant.private_output import PrivateOutput
 from resume_assistant.publication import PublicationManifest
 from resume_assistant.resume_generator import build_deterministic_header, sanitize_user_instructions
 from resume_assistant.section_plan import ExtractionGenerationIdentity, PlanBudgets, ResumeSectionPlan, build_plan_budgets
-from resume_assistant.section_planner import SectionPlanner
+from resume_assistant.section_planner import COMPACT_PLANNER_VERSION, PLANNER_VERSION, SectionPlanner
 
 _PDF_PAGE_PATTERN = re.compile(rb'/Type\s*/Page(?!s)\b')
 _SLUG_TOKEN_PATTERN = re.compile(r'[a-z0-9]+')
@@ -296,7 +296,7 @@ def _ensure_private_file_mode(path: Path) -> None:
 def _find_prepared_run(
     runs_dir: Path, canonical_jd: str, budgets: PlanBudgets,
     catalog: CandidateEvidenceCatalog, snapshot: DocumentSnapshot | None,
-    manifest: PublicationManifest | None,
+    manifest: PublicationManifest | None, *, policy=PLANNER_VERSION,
 ) -> tuple[Path, CandidateJobMatch, ResumeSectionPlan] | None:
     '''Reuse the newest source-valid plan for these inputs and effective budgets.'''
     try:
@@ -317,7 +317,7 @@ def _find_prepared_run(
                 continue
             plan = cli_module._load_section_plan_artifact(run_dir / 'section_plan.json')
             metadata = plan.planning_metadata
-            if (plan.budgets != budgets or metadata.extraction_generation != generation
+            if (metadata.planner_version != policy or plan.budgets != budgets or metadata.extraction_generation != generation
                     or metadata.source_candidate_source_sha256 != catalog.source_document.sha256):
                 continue
             analysis = cli_module._load_job_analysis_artifact(run_dir / 'job_analysis.json')
@@ -342,6 +342,7 @@ def _prepare_pipeline(
     processed_dir: Path,
     resolved_master: Path,
     resolved_preset: Optional[str],
+    explicit_preset: bool,
     max_projects: Optional[int],
     max_certifications: Optional[int],
     projects_first: bool,
@@ -394,6 +395,7 @@ def _prepare_pipeline(
             )
             reusable = _find_prepared_run(
                 processed_dir / 'runs', canonical_jd, budgets, catalog, snapshot, manifest,
+                policy=COMPACT_PLANNER_VERSION if explicit_preset and resolved_preset == 'compact-1page' else PLANNER_VERSION,
             )
             if reusable is not None:
                 run_dir, match, plan = reusable
@@ -459,7 +461,7 @@ def _prepare_pipeline(
             max_certifications=max_certifications,
             projects_first=projects_first,
             include_languages=include_languages,
-            preset=resolved_preset,
+            preset=resolved_preset, explicit_preset=explicit_preset,
         )
         _ensure_private_file_mode(section_plan_path)
 
@@ -481,12 +483,19 @@ def _prepare_pipeline(
         raise PipelineStageError(stage, error) from None
 
 
+class _ImplicitCompact(str):
+    """Distinguish the historical pipeline default from an explicitly requested preset."""
+
+
+_DEFAULT_PRESET = _ImplicitCompact('compact-1page')
+
+
 def run_resume_pipeline(
     job_description_text: str,
     *,
     master_path: Optional[Path | str] = None,
     user_instructions: Optional[str] = None,
-    preset: Optional[str] = 'compact-1page',
+    preset: Optional[str] = _DEFAULT_PRESET,
     max_projects: Optional[int] = None,
     max_certifications: Optional[int] = None,
     projects_first: bool = False,
@@ -529,7 +538,7 @@ def run_resume_pipeline(
             root=root,
             processed_dir=processed_dir,
             resolved_master=resolved_master,
-            resolved_preset=resolved_preset,
+            resolved_preset=resolved_preset, explicit_preset=preset is not _DEFAULT_PRESET,
             max_projects=max_projects,
             max_certifications=max_certifications,
             projects_first=projects_first,
@@ -557,6 +566,7 @@ def run_resume_pipeline(
                 page_size=page_size,
                 strict_metrics=strict_metrics,
                 user_instructions=sanitized_instructions,
+                max_repair_attempts=2,
             ),
             sleep_fn=sleep_fn,
         )
@@ -659,7 +669,7 @@ def run_cover_letter_pipeline(
     job_description_text: str,
     *,
     master_path: Optional[Path | str] = None,
-    preset: Optional[str] = 'compact-1page',
+    preset: Optional[str] = _DEFAULT_PRESET,
     max_projects: Optional[int] = None,
     max_certifications: Optional[int] = None,
     projects_first: bool = False,
@@ -700,7 +710,7 @@ def run_cover_letter_pipeline(
             root=root,
             processed_dir=processed_dir,
             resolved_master=resolved_master,
-            resolved_preset=resolved_preset,
+            resolved_preset=resolved_preset, explicit_preset=preset is not _DEFAULT_PRESET,
             max_projects=max_projects,
             max_certifications=max_certifications,
             projects_first=projects_first,
@@ -728,6 +738,7 @@ def run_cover_letter_pipeline(
                 output_docx_path=cover_letter_docx_path,
                 output_pdf_path=cover_letter_pdf_path,
                 page_size=page_size,
+                max_repair_attempts=2,
             ),
             sleep_fn=sleep_fn,
         )

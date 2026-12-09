@@ -82,6 +82,16 @@ def _phrase_occurs(phrase: str, evidence_text: str) -> bool:
     return False
 
 
+def lexical_witnesses(records, phrase, companion=None):
+    """Yield catalog-order qualification records satisfying both lexical predicates."""
+    return (
+        record for record in records
+        if record.evidence_type not in NON_QUALIFICATION_EVIDENCE_TYPES
+        and _phrase_occurs(phrase, record.original_content)
+        and (companion is None or _phrase_occurs(companion, record.original_content))
+    )
+
+
 def _split_components(requirement_text: str) -> list[str]:
     '''Split only standalone and, &, /, and |; ambiguous compounds stay whole.'''
     original = requirement_text.strip()
@@ -234,9 +244,7 @@ class CandidateJobMatcher:
         return ('incomplete' if warnings else 'assessed'), warnings
 
     def _find_evidence(self, component: str) -> EvidenceRecord | None:
-        return next((
-            record for record in self._qualification_evidence if _phrase_occurs(component, record.original_content)
-        ), None)
+        return next(lexical_witnesses(self._qualification_evidence, component), None)
 
     def _components(self, requirement: _Requirement, negative_status: str) -> list[ComponentMatch]:
         def component(text, record, kind='phrase'):
@@ -247,10 +255,7 @@ class CandidateJobMatcher:
             )
 
         if requirement.category == 'languages':
-            language_records = [
-                record for record in self._qualification_evidence
-                if _phrase_occurs(requirement.text, record.original_content)
-            ]
+            language_records = list(lexical_witnesses(self._qualification_evidence, requirement.text))
             full_support = next((
                 record for record in language_records
                 if requirement.language_level is None or _phrase_occurs(requirement.language_level, record.original_content)

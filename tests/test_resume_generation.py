@@ -18,7 +18,7 @@ from resume_assistant.generation_models import (
     TailoredResumeArtifact,
     TailoredResumePayload,
 )
-from resume_assistant.llm_client import AgentRouterClient
+from resume_assistant.llm_client import AgentRouterClient, LLMConfig
 from resume_assistant.models import (
     DocumentBlock,
     EvidenceRecord,
@@ -32,10 +32,12 @@ from resume_assistant.publication_reader import (
 )
 from resume_assistant.resume_generator import (
     ResumeGenerationError,
+    ResumeGenerator,
     build_deterministic_header,
     _build_llm_input,
     _numeric_tokens,
     _sanitize_repair_details,
+    _validation_repair_details,
     hydrate_plan_evidence,
     parse_tailored_resume_payload,
     validate_tailored_resume,
@@ -229,6 +231,41 @@ def _alias_payload(data, plan, evidence_map=None, entry_map=None):
                     for identifier in bullet['evidence_ids']
                 ]
     return aliased
+
+
+def _artifact_document(
+    entries,
+    *,
+    contact_lines=None,
+    skill_groups=None,
+    summary=True,
+):
+    payload = TailoredResumePayload.model_validate({
+        'headline_title': 'Synthetic Engineer',
+        'tagline': None,
+        'summary_sentences': (
+            [{'text': 'Synthetic grounded summary.', 'evidence_ids': ['synthetic-evidence']}]
+            if summary else []
+        ),
+        'skill_groups': skill_groups or [],
+        'sections': [{
+            'section_id': 'professional-experience',
+            'heading_text': 'Professional Experience',
+            'entries': entries,
+        }],
+    })
+    artifact = TailoredResumeArtifact(
+        prompt_version=RESUME_GENERATION_PROMPT_VERSION,
+        plan_schema_version='2.0.0',
+        model='synthetic-generation-model',
+        header=DeterministicHeader(
+            full_name=NAME,
+            contact_lines=contact_lines or [],
+        ),
+        content=payload,
+        validation=GroundingValidationReport(traceability_verified=True, findings=[]),
+    )
+    return docx_renderer.build_document(artifact, page_size='A4')
 
 
 @pytest.fixture
@@ -652,7 +689,7 @@ def test_header_does_not_duplicate_already_visible_hyperlink_targets():
 
 def test_header_deduplicates_mailto_and_strips_verbose_labels():
     record = _evidence_record(
-        'Location: Cairo, Egypt\n'
+        'Location: Aster, Lumen\n'
         'Phone: +1 (555) 010-9999\n'
         'Email: ada@example.invalid\n'
         'LinkedIn: linkedin.com/in/ada\n'
@@ -670,7 +707,7 @@ def test_header_deduplicates_mailto_and_strips_verbose_labels():
     header = build_deterministic_header(SimpleNamespace(evidence_records=[record, mailto_only]))
 
     assert header.contact_lines == [
-        'Cairo, Egypt',
+        'Aster, Lumen',
         '+1 (555) 010-9999',
         'ada@example.invalid',
         'linkedin.com/in/ada',
@@ -1042,6 +1079,64 @@ def test_repair_feedback_redacts_pii_and_evidence_hashes():
     assert sanitized[0]['location'].endswith('original_content')
 
 
+def test_entry_scope_repair_details_include_exact_allowed_aliases(pipeline):
+    paths, *_ = pipeline
+    plan, catalog, snapshot, manifest = _loaded(paths['plan'], paths['candidate'])
+    hydrated = hydrate_plan_evidence(plan, catalog, snapshot, manifest)
+
+    provider_payload = json.loads(hydrated.llm_input_text)
+    entry_payloads = {
+        entry['entry_id']: entry
+        for section in provider_payload['ordered_sections']
+        for entry in section['entries']
+    }
+    for entry_payload in entry_payloads.values():
+        assert entry_payload['allowed_evidence_ids'] == entry_payload['selected_evidence_ids']
+
+    target = next(
+        entry
+        for section in plan.ordered_sections
+        for entry in section.entries
+        if entry.selected_evidence_ids
+    )
+    target_scope = set(target.selected_evidence_ids)
+    other_id = next(
+        identifier
+        for identifier in plan.selected_evidence_ids
+        if identifier not in target_scope
+    )
+
+    data = _valid_payload(plan, catalog)
+    for section in data['sections']:
+        for entry in section['entries']:
+            if entry['entry_id'] == target.entry_id:
+                entry['bullets'][0]['evidence_ids'] = [other_id]
+    payload = TailoredResumePayload.model_validate(data)
+    report = validate_tailored_resume(
+        payload, plan, catalog, raise_on_error=False
+    )
+    details = _validation_repair_details(
+        report, payload=payload, plan=plan, hydrated=hydrated
+    )
+    detail = next(
+        item for item in details
+        if item['code'] == 'entry_evidence_out_of_scope'
+    )
+    entry_alias = hydrated.entry_alias_by_id[target.entry_id]
+    allowed_aliases = [
+        hydrated.evidence_alias_by_id[identifier]
+        for identifier in target.selected_evidence_ids
+        if identifier in hydrated.evidence_alias_by_id
+    ]
+
+    assert f'Cite ONLY aliases from {entry_alias}: [' in detail['message']
+    for alias in allowed_aliases:
+        assert alias in detail['message']
+    assert re.search(r'[0-9a-f]{64}', detail['message']) is None
+    for identifier in target.selected_evidence_ids:
+        assert identifier not in detail['message']
+
+
 def test_generation_repair_failure_after_invalid_json_returns_controlled_error(pipeline):
     paths, commands, transport, plan, catalog, _snapshot, _manifest = pipeline
     transport.responses = ['not valid json', 'still not valid json']
@@ -1050,6 +1145,97 @@ def test_generation_repair_failure_after_invalid_json_returns_controlled_error(p
     assert len(transport.calls) == 3
     assert not paths['resume_json'].exists()
     assert not paths['resume_docx'].exists()
+
+
+def test_sanitize_repair_details_deduplicates_identical_entries():
+    detail = {
+        'code': 'entry_evidence_out_of_scope',
+        'location': 'sections[0].entries[1].bullets[1]',
+        'message': 'Cite ONLY aliases from ENT2 selected_evidence_ids.',
+    }
+    sanitized = _sanitize_repair_details([
+        detail,
+        dict(detail),
+        dict(detail),
+        {**detail, 'location': 'sections[0].entries[1].bullets[2]'},
+    ])
+
+    assert len(sanitized) == 2
+    assert sanitized[0] == detail
+    assert sanitized[1]['location'].endswith('bullets[2]')
+
+
+def test_exhausted_resume_repair_preserves_final_sanitized_details(pipeline):
+    _paths, _commands, transport, plan, catalog, snapshot, manifest = pipeline
+    transport.calls.clear()
+    transport.responses = [
+        'not valid json',
+        {'headline_title': '', 'unexpected_provider_field': 'value'},
+    ]
+    client = AgentRouterClient(LLMConfig('offline-only'), http_post=transport)
+
+    with pytest.raises(ResumeGenerationError, match='one repair retry') as excinfo:
+        ResumeGenerator(client).generate(plan, catalog, snapshot, manifest)
+
+    assert len(transport.calls) == 2
+    codes = {detail['code'] for detail in excinfo.value.repair_details}
+    assert 'extra_forbidden' in codes
+    assert 'invalid_json' not in codes
+    for detail in excinfo.value.repair_details:
+        assert set(detail) <= {'code', 'location', 'message'}
+
+
+def test_max_repair_attempts_two_recovers_after_distinct_failures(pipeline):
+    _paths, _commands, transport, plan, catalog, snapshot, manifest = pipeline
+    transport.calls.clear()
+    transport.responses = [
+        'not valid json',
+        {'headline_title': '', 'unexpected_provider_field': 'value'},
+        _valid_payload(plan, catalog),
+    ]
+    client = AgentRouterClient(LLMConfig('offline-only'), http_post=transport)
+
+    artifact = ResumeGenerator(
+        client, max_repair_attempts=2
+    ).generate(plan, catalog, snapshot, manifest)
+
+    assert artifact.validation.traceability_verified is True
+    assert len(transport.calls) == 3
+    for call in transport.calls[1:]:
+        assert 'Make ONLY targeted edits' in call['payload']['input']
+
+
+def test_default_repair_attempts_stops_after_one_retry(pipeline):
+    _paths, _commands, transport, plan, catalog, snapshot, manifest = pipeline
+    transport.calls.clear()
+    transport.responses = [
+        'not valid json',
+        {'headline_title': '', 'unexpected_provider_field': 'value'},
+    ]
+    client = AgentRouterClient(LLMConfig('offline-only'), http_post=transport)
+
+    with pytest.raises(ResumeGenerationError, match='one repair retry'):
+        ResumeGenerator(client).generate(plan, catalog, snapshot, manifest)
+
+    assert len(transport.calls) == 2
+
+
+def test_pii_tainted_resume_draft_is_never_echoed_in_repair_input(pipeline):
+    _paths, _commands, transport, plan, catalog, snapshot, manifest = pipeline
+    transport.calls.clear()
+    draft_only_marker = 'DRAFT_ONLY_MARKER_XYZ'
+    tainted = _valid_payload(plan, catalog)
+    tainted['headline_title'] = f'{draft_only_marker} {CONTACT_EMAIL}'
+    transport.responses = [tainted, _valid_payload(plan, catalog)]
+    client = AgentRouterClient(LLMConfig('offline-only'), http_post=transport)
+
+    artifact = ResumeGenerator(client).generate(plan, catalog, snapshot, manifest)
+
+    assert artifact.validation.traceability_verified is True
+    repair_input = transport.calls[1]['payload']['input']
+    assert 'APPLICATION_REPAIR_FEEDBACK' in repair_input
+    assert CONTACT_EMAIL not in repair_input
+    assert draft_only_marker not in repair_input
 
 
 def test_docx_skips_non_section_outputs_and_rejects_invalid_page_size(pipeline):
@@ -1304,7 +1490,7 @@ def test_docx_renders_two_line_contact_uppercase_headings_entry_metadata_and_com
     header = DeterministicHeader(
         full_name=NAME,
         contact_lines=[
-            'Cairo, Egypt',
+            'Aster, Lumen',
             '+1 (555) 010-9999',
             CONTACT_EMAIL,
             'https://linkedin.com/in/candidate',
@@ -1325,7 +1511,7 @@ def test_docx_renders_two_line_contact_uppercase_headings_entry_metadata_and_com
         p.text for p in document.paragraphs if p.style.name == 'Resume Contact'
     ]
     assert contact_paragraphs == [
-        f'Cairo, Egypt  |  +1 (555) 010-9999  |  {CONTACT_EMAIL}',
+        f'Aster, Lumen  |  +1 (555) 010-9999  |  {CONTACT_EMAIL}',
         'linkedin.com/in/candidate  |  github.com/candidate',
     ]
 
@@ -1350,6 +1536,125 @@ def test_docx_renders_two_line_contact_uppercase_headings_entry_metadata_and_com
     assert 'AWS Certified Developer — Amazon Web Services' in texts
     bullet_count = sum(1 for p in document.paragraphs if p.style.name == 'List Bullet')
     assert bullet_count == len(exp_bullets) + 1
+
+
+def test_docx_dates_use_one_consistent_month_and_dash_style():
+    document = _artifact_document([
+        {
+            'entry_id': 'role-1',
+            'title': 'Synthetic Role One',
+            'organization': None,
+            'dates': 'August-September 2024',
+            'location': None,
+            'tech_stack': None,
+            'meta': None,
+            'bullets': [],
+        },
+        {
+            'entry_id': 'role-2',
+            'title': 'Synthetic Role Two',
+            'organization': None,
+            'dates': 'October 2024 - February 2026',
+            'location': None,
+            'tech_stack': None,
+            'meta': None,
+            'bullets': [],
+        },
+        {
+            'entry_id': 'role-3',
+            'title': 'Synthetic Role Three',
+            'organization': None,
+            'dates': 'Expected September 2026',
+            'location': None,
+            'tech_stack': None,
+            'meta': None,
+            'bullets': [],
+        },
+        {
+            'entry_id': 'role-4',
+            'title': 'Synthetic Role Four',
+            'organization': None,
+            'dates': 'Present',
+            'location': None,
+            'tech_stack': None,
+            'meta': None,
+            'bullets': [],
+        },
+    ])
+    texts = [p.text for p in document.paragraphs]
+    assert 'Synthetic Role One\tAug - Sep 2024' in texts
+    assert 'Synthetic Role Two\tOct 2024 - Feb 2026' in texts
+    assert 'Synthetic Role Three\tExpected Sep 2026' in texts
+    assert 'Synthetic Role Four\tPresent' in texts
+    assert not any(
+        month in text
+        for text in texts
+        for month in ('August', 'September', 'October', 'February')
+    )
+
+
+def test_docx_rendering_omits_stray_separators_and_normalizes_skill_items():
+    document = _artifact_document(
+        [{
+            'entry_id': 'metadata-only',
+            'title': 'Synthetic Title',
+            'organization': '',
+            'dates': None,
+            'location': '|',
+            'tech_stack': None,
+            'meta': ':',
+            'bullets': [],
+        }],
+        contact_lines=['|', CONTACT_EMAIL],
+        skill_groups=[{
+            'group_name': 'Synthetic Skills',
+            'skills': [
+                {'skill_text': 'Python.', 'evidence_ids': ['synthetic-evidence']},
+                {'skill_text': 'SQL', 'evidence_ids': ['synthetic-evidence']},
+            ],
+        }],
+    )
+    texts = [p.text for p in document.paragraphs]
+    contact = [p.text for p in document.paragraphs if p.style.name == 'Resume Contact']
+    assert contact == [CONTACT_EMAIL]
+    assert 'Synthetic Skills: Python · SQL' in texts
+    assert not any(text.strip() in {':', '|', '·'} for text in texts)
+    assert not any(' | ' in text and text.strip().endswith('|') for text in texts)
+    assert not any(text.strip().startswith('|') for text in texts)
+
+
+def test_docx_body_order_and_entry_title_date_share_one_paragraph():
+    document = _artifact_document(
+        [{
+            'entry_id': 'role-with-date',
+            'title': 'Synthetic Role',
+            'organization': None,
+            'dates': 'August-September 2024',
+            'location': None,
+            'tech_stack': None,
+            'meta': None,
+            'bullets': [],
+        }],
+        contact_lines=[CONTACT_EMAIL],
+    )
+    texts = [p.text for p in document.paragraphs]
+    name_index = texts.index(NAME)
+    contact_index = next(
+        index for index, text in enumerate(texts) if CONTACT_EMAIL in text
+    )
+    summary_index = texts.index('SUMMARY')
+    assert name_index < contact_index < summary_index
+    assert len(document.tables) == 0
+    section = document.sections[0]
+    assert ''.join(p.text for p in section.header.paragraphs).strip() == ''
+    assert ''.join(p.text for p in section.footer.paragraphs).strip() == ''
+    entry_paragraphs = [
+        p for p in document.paragraphs
+        if 'Synthetic Role' in p.text and 'Aug - Sep 2024' in p.text
+    ]
+    assert len(entry_paragraphs) == 1
+    assert '\t' in entry_paragraphs[0].text
+    assert len(entry_paragraphs[0].paragraph_format.tab_stops) > 0
 
 
 def test_supporting_skill_grounded_in_selected_evidence_passes_validation(pipeline):
@@ -1615,7 +1920,7 @@ def test_docx_contact_header_compacts_url_display_and_preserves_https_hyperlinks
     header = DeterministicHeader(
         full_name='Ada Lovelace',
         contact_lines=[
-            'Cairo, Egypt',
+            'Aster, Lumen',
             'ada@example.invalid',
             'https://www.linkedin.com/in/ada/',
             'http://www.github.com/ada/',
@@ -1643,7 +1948,7 @@ def test_docx_contact_header_compacts_url_display_and_preserves_https_hyperlinks
         p for p in document.paragraphs if p.style.name == 'Resume Contact'
     ]
     assert [p.text for p in contact_paragraphs] == [
-        'Cairo, Egypt  |  ada@example.invalid',
+        'Aster, Lumen  |  ada@example.invalid',
         'linkedin.com/in/ada  |  github.com/ada  |  ada.dev/me',
     ]
     assert [(h.text, h.url) for h in contact_paragraphs[1].hyperlinks] == [
@@ -1757,7 +2062,7 @@ def test_docx_executive_layout_inline_skills_right_tab_dates_and_no_tech_stack_d
 
 
 def test_generation_prompt_specifies_adaptive_capabilities_metrics_and_overlap_rules():
-    assert RESUME_GENERATION_PROMPT_VERSION == '1.6.1'
+    assert RESUME_GENERATION_PROMPT_VERSION == '1.6.2'
     assert '38 to 52' in RESUME_GENERATION_INSTRUCTIONS
     assert '4 to 5 JD-adaptive' in RESUME_GENERATION_INSTRUCTIONS
     assert 'grounded engineering capabilities' in RESUME_GENERATION_INSTRUCTIONS
@@ -1897,9 +2202,9 @@ def test_education_long_header_abbreviates_months_and_tightens_font_to_avoid_dat
                 'entries': [
                     {
                         'entry_id': 'edu-long',
-                        'title': 'Bachelor of Science in Management Information Systems',
-                        'organization': 'Modern Academy',
-                        'dates': 'October 2019 – July 2023',
+                        'title': 'Bachelor of Engineering in Synthetic Systems Research',
+                        'organization': 'Example School',
+                        'dates': 'October 2007 – July 2011',
                         'location': None,
                         'tech_stack': None,
                         'meta': None,
@@ -1907,10 +2212,10 @@ def test_education_long_header_abbreviates_months_and_tightens_font_to_avoid_dat
                     },
                     {
                         'entry_id': 'edu-extra-long',
-                        'title': 'Bachelor of Science in Management Information Systems',
-                        'organization': 'Modern Academy',
-                        'dates': 'October 2019 – July 2023',
-                        'location': 'Cairo, Egypt',
+                        'title': 'Bachelor of Engineering in Synthetic Systems Research',
+                        'organization': 'Example School',
+                        'dates': 'October 2007 – July 2011',
+                        'location': 'Aster, Lumen',
                         'tech_stack': None,
                         'meta': None,
                         'bullets': [],
@@ -1943,14 +2248,14 @@ def test_education_long_header_abbreviates_months_and_tightens_font_to_avoid_dat
     ]
     assert len(edu_paragraphs) == 3
     assert edu_paragraphs[0].text == (
-        'Bachelor of Science in Management Information Systems — Modern Academy\tOct 2019 – Jul 2023'
+        'Bachelor of Engineering in Synthetic Systems Research — Example School\tOct 2007 - Jul 2011'
     )
     assert edu_paragraphs[1].text == (
-        'Bachelor of Science in Management Information Systems — Modern Academy | Cairo, Egypt\tOct 2019 – Jul 2023'
+        'Bachelor of Engineering in Synthetic Systems Research — Example School | Aster, Lumen\tOct 2007 - Jul 2011'
     )
     assert edu_paragraphs[1].runs[0].font.size in (Pt(8.5), Pt(8))
     assert edu_paragraphs[1].runs[1].font.size in (Pt(8.5), Pt(8))
-    assert edu_paragraphs[2].text == 'MSc Computer Science — State University\tJanuary 2024 – May 2025'
+    assert edu_paragraphs[2].text == 'MSc Computer Science — State University\tJan 2024 - May 2025'
     assert edu_paragraphs[2].runs[0].font.size is None
     assert edu_paragraphs[2].runs[1].font.size is None
 
@@ -2078,7 +2383,7 @@ def test_metadata_only_experience_entry_allows_empty_bullets_and_renders_cleanly
     exp_section = next(s for s in data['sections'] if s['section_id'] == 'professional-experience')
     exp_section['entries'][0]['organization'] = 'National Service'
     exp_section['entries'][0]['dates'] = '2023 – 2024'
-    exp_section['entries'][0]['location'] = 'Cairo, Egypt'
+    exp_section['entries'][0]['location'] = 'Aster, Lumen'
     exp_section['entries'][0]['bullets'] = []
 
     payload = TailoredResumePayload.model_validate(data)
@@ -2100,7 +2405,7 @@ def test_metadata_only_experience_entry_allows_empty_bullets_and_renders_cleanly
     )
     assert 'National Service' in document.paragraphs[job_heading_idx].text
     assert document.paragraphs[job_heading_idx + 1].style.name == 'Resume Entry Meta'
-    assert document.paragraphs[job_heading_idx + 1].text == 'Cairo, Egypt'
+    assert document.paragraphs[job_heading_idx + 1].text == 'Aster, Lumen'
     assert not any(
         p.style.name == 'List Bullet' and not p.text.strip()
         for p in document.paragraphs

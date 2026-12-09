@@ -1,15 +1,150 @@
 # PROJECT_STATUS.md — Resume_Assistant Development Handoff
 
+<a id="governance-acceptance-2026-12-10"></a>
+
+## Governance acceptance — 2026-12-10
+
+**ACCEPTED — published, awaiting separate merge authorization and verified integration.**
+The owner explicitly accepts the following deliverables in their exact state at
+[`a3c1d9a7a698e82fbadb8b8b125361ed51ecc454`](https://github.com/AlaaBadawii/Resume_Assistant/commit/a3c1d9a7a698e82fbadb8b8b125361ed51ecc454) on
+`governance/review-before-commit`:
+
+- Vision-driven SDD foundation: product vision, constitution/architecture and
+  roadmap navigation, feature index, lifecycle/templates and retrospective
+  contract packages, within their documentary scope.
+- Repository feature-spec skill and its specification/decomposition workflow.
+- Controlled publication skill, including its original 3f64be7 checkpoint as
+  updated by the accepted review-before-commit changes.
+- Review-before-commit workflow: unstaged/uncommitted local handoff; explicit
+  owner `$push` authority for reviewed scoped staging, commit and publication;
+  read-only preflight, fingerprint helper, existing-SHA/retry handling; independent
+  review, final owner acceptance and separate merge gate.
+
+The governing publication consists of controlled-publication checkpoint
+`3f64be775949e6c35cb4ebc7a2ca7bc08885fcbf`, foundation checkpoint
+`431f5e51f1d69b29dbcd636e7bfc7175e69ba6b1`, and review-before-commit checkpoint
+`a3c1d9a7a698e82fbadb8b8b125361ed51ecc454`. This acceptance covers those governance
+deliverables as combined at the final published commit, not all inherited ancestry.
+Retrospective documentation acceptance does not grant acceptance to the
+application implementations it describes.
+
+**Independent review:** the owner reports **APPROVE WITH NON-BLOCKING
+OBSERVATIONS** for this publication. No review permalink was supplied or found
+in the commit comments / SHA PR search. Attribute the outcome to the owner's
+report; the commit link identifies the reviewed source, not a retrieved review.
+
+**Preserved non-blocking observation:** synthetic Git exercises do not constitute
+complete Codex runtime skill integration testing. Metadata checks and local Git
+fixtures retain their recorded value and limits. Complete runtime discovery,
+invocation-policy enforcement and end-to-end skill execution remain unestablished;
+acceptance neither resolves this observation nor turns synthetic evidence into
+complete runtime testing.
+
+**Explicit exclusions:** evidence-selection remediation remains CHANGES REQUESTED.
+Its original requirements/implementation approval is historical and scoped;
+final acceptance is not granted. Finding 01 and its proposed full-priority-vector
+correction / corrected policy identity remain pending owner decisions and have
+no implementation authorization from this acceptance. Historical privacy
+containment/cleanup, canonical processed regeneration, pending application
+follow-ups, private provider trials and broader product readiness retain their
+separate gates. No merge, staging, commit or publication of this reconciliation
+is authorized.
+
+**Publication verification on 2026-12-10:** connected GitHub `fetch_commit`
+confirmed the exact full SHA is accessible; read-only `fetch` of the branch
+collection confirmed the governance tip is that SHA and main is
+`213416eade621e9dbef2f9954c2a1974514a9a6d`. Local
+`git merge-base --is-ancestor a3c1d9a7a698e82fbadb8b8b125361ed51ecc454 213416eade621e9dbef2f9954c2a1974514a9a6d`
+returned 1: the governance commit is not integrated. No local refs were updated.
+Shell `git ls-remote` failed DNS resolution; connected GitHub reads provided the
+remote evidence. Commit comments were empty; PR search by SHA found no matches.
+This records current publication identity and acceptance, without claiming a new
+complete outgoing-history audit or independent reproduction of the review.
+
+**Next actionable application feature:** `evidence-selection-remediation` (M1),
+with the immediate action limited to owner decision on Finding 01 and the
+correction package. Decide whether the fourth tier compares the full ascending
+sorted existing entry-priority vectors after the three coverage tiers, using
+retained entries after the final cap; decide a distinct corrected policy identity
+(provisionally `2.1.1`) while preserving `2.0.0` / published `2.1.0` replay and
+requested-policy cache separation. Then explicitly approve the correction's
+requirements, scope, approach and tasks before implementation. The current source
+still counts other-hit groups at tier four and accepts only `2.0.0` / `2.1.0`.
+M0 governance integration still requires separate owner merge authorization and
+verification; this identification does not bypass that gate or authorize code.
+
+**Reconciliation handoff — IMPLEMENTED — AWAITING LOCAL REVIEW:** documentation-only edits on
+`governance/review-before-commit`, baseline HEAD `a3c1d9a7a698e82fbadb8b8b125361ed51ecc454`.
+Initial working tree/index were clean; there are no pre-existing owner changes.
+Updated this ledger, specs entry point, roadmap, feature index, both governance
+spec entry points and the three governance validation records. Historical reports
+below retain original status words; current navigation and dated acceptance
+supersede their then-pending governance gates. Validation is limited to local
+Markdown links, scope/status consistency, whitespace, unchanged application/skill
+files, index/new-path inspection and the publication checks above. No application
+suite was rerun. Checks: `.venv/bin/python /tmp/verify_governance_records.py`
+(local link/acceptance-anchor and scope assertions), `git diff --check`,
+`git diff HEAD`, `git diff --cached`, and
+`git ls-files --others --exclude-standard`. The temporary checker is a local
+verification aid, not a delivered application or runtime integration test.
+Result: PASS for nine changed Markdown files, 45 local links and new acceptance
+anchors, current status/exclusion assertions, unchanged application/skill paths,
+empty index, no new paths and whitespace. The initial checker incorrectly
+required the observation text in spec entry points that link their validation;
+its assertion was corrected to check the records that carry the observation,
+then the full documentation check passed.
+Final exact-scope fingerprint belongs in the conversation handoff,
+outside the files it covers. Stop with all edits unstaged and uncommitted for
+owner review.
+
+## Historical checkpoint reports
+
+**2026-12-09 — Controlled commit and publication update — IMPLEMENTED — AWAITING LOCAL REVIEW.** The owner assigned the governance change. Implementation now stops with reviewed work pending in the working tree. Explicit `$push` handles staging, commits and publication. Previous checkpoint records below remain historical. [Scope and verification](../specs/features/review-before-commit/validation.md).
+
+**Vision-driven SDD — IMPLEMENTED — AWAITING LOCAL REVIEW.**
+Current lifecycle/navigation is authoritative in [feature index](../specs/features/README.md).
+Start fresh sessions at [specs/README.md](../specs/README.md).
+This ledger preserves historical decision scope. The foundation inherits local
+push-skill review and keeps compact scoring/version and privacy decisions open.
+
+
+**Controlled Git publication — IMPLEMENTED — AWAITING LOCAL REVIEW.** Local implementation and commits stop for owner code review. Only explicit invocation of the repository push skill authorizes exact-commit publication. [Skill verification](../specs/features/controlled-git-publication/verification.md).
+
+**Compact evidence selection — IMPLEMENTED — AWAITING REVIEW.** Publication at `dd7d247` was independently confirmed. Final owner acceptance is pending. Review Finding 01 identified a material scoring conformance question. A correction and historical-policy decision await owner approval. The clean branch remains `feature/evidence-selection-remediation-clean`. [Feature verification](../specs/features/evidence-selection-remediation/verification.md).
+
+**Previous Master validation review.** Master validation received partial acceptance for source and publication integrity, snapshot/catalog identity, observed body/table fidelity, provenance, stale-artifact detection and lexical matching. Compact selection was declined. Canonical regeneration is unauthorized. The [selection remediation specification](../specs/features/evidence-selection-remediation/spec.md) subsequently received implementation authorization.
+
+
+**Current owner decision — canonical-source continuation.** Engineering baseline APPROVED with non-blocking observations on temporary storage, XML warnings and reproducible isolation. The owner replaced the canonical DOCX. Local extraction and five actual-source scenarios are IMPLEMENTED — AWAITING REVIEW. Earlier staging and promotion gates are historical. Targeted planner review is recommended before canonical artifact regeneration. See the [mission findings](../specs/features/baseline-and-master-validation/verification.md#canonical-source-continuation).
+
+
 Single source of truth for project handoff across coding agents (OpenCode,
 Google Antigravity) and human reviewers. Update this file at the end of every
 mission. **This is a navigation aid — always verify claims against source
 code (see `AGENTS.md` §A).**
 
-Last updated: 2026-11-27. Stages A–E, Mission 3.3, and Phase 4 core generation (§O) are `APPROVED`. Phase 4.4 (§P), Phase 5 / 5.1 (§Q), the first-click PDF export and recruiter-filename fixes (§R), Stage 5 role alignment (§S), Stage 2 pasted-JD hardening (§T), and Phase 6 grounded cover letters (§U) are `IMPLEMENTED — AWAITING REVIEW`. Latest authorized regression: **1,589 collected / 7 deselected / 1,582 passed / 0 failed / 11 existing warnings**.
+Last updated: 2026-12-07. Stages A–E, Mission 3.3, and Phase 4 core generation (§O) are `APPROVED`. Phase 4.4 (§P), Phase 5 / 5.1 (§Q), the first-click PDF export and recruiter-filename fixes (§R), Stage 5 role alignment (§S), Stage 2 pasted-JD hardening (§T), Phase 6 grounded cover letters (§U), Stage 5 repair reliability/diagnostics (§V), and Stage 5 live-test hardening (§W) are `IMPLEMENTED — AWAITING REVIEW`. November 28 historical regression: **1,604 collected / 7 deselected / 1,597 passed / 0 failed / 11 existing warnings**.
 
 ---
 
 ## A. Project Overview
+
+**December 6, 2026 — SDD foundation owner acceptance.** The owner explicitly
+accepted the five foundation files (`APPROVED` with non-blocking observations).
+NBO-01 calls for reconciling subsystem guides as affected features are revisited.
+NBO-02 requires persistent tasks, decisions, findings, and verification evidence
+for substantial missions. NBO-03 preserves the November 28 run as historical.
+The owner authorized the bounded [baseline and Master validation mission](../specs/features/baseline-and-master-validation/verification.md).
+Pending application implementations retain their separate review gates.
+
+**December 6 verification.** The fresh synthetic baseline at `c26b020`
+collected 1,604 tests, with 1,597 passed, 7 private cases deselected, 0 failed,
+0 skipped and 11 existing python-docx warnings. The focused selection passed
+193/193. The mission record includes the socket boundary, the missing
+`/tmp/opencode` publication-fixture prerequisite, and the successful full rerun.
+The baseline report is `IMPLEMENTED — AWAITING REVIEW`. Staged extraction,
+five scenarios against the actual updated Master, and promotion are `BLOCKED`
+because the designated staged DOCX was absent. No canonical artifact changed.
 
 **Objective.** A local Master Resume-driven application that generates
 job-tailored, ATS-friendly resumes from traceable candidate evidence. The
@@ -98,7 +233,7 @@ mission `APPROVED`; none of the approvals below are fabricated.**
 | 1.1 | Python 3.12 virtual environment | `IMPLEMENTED — AWAITING REVIEW` | Same provenance as Mission 1. Independently re-verified in Mission 1.3 (`.venv` present, Python 3.12.14, `pip check` clean). |
 | 1.2 | Template & QA refinements (A4, semantic headings, preview, real git-check tests) | `IMPLEMENTED — AWAITING REVIEW` | Implemented according to its engineering report; 37-test suite green (agent-executed). Independent review pending. |
 | 2 | Candidate intelligence & evidence extraction (Phase 2 parent) | `APPROVED` (aggregate Phase 2 deliverable) | Initial implementation identified 10 defects (see §D), remediated across child missions. Independent Phase 2 Comprehensive Engineering Review returned APPROVE WITH NON-BLOCKING OBSERVATIONS. Explicit aggregate human approval granted by the project owner (2026-11-20). Historical sub-mission review states are preserved below. |
-| 1.3 | Git, AGENTS.md, handoff infrastructure | `IMPLEMENTED — AWAITING REVIEW` | Local Git repository initialized on `main`; private GitHub repository created by the **user**; `origin` configured to `https://github.com/AlaaBadawii/Resume_Assistan.git`. Initial baseline commit successfully created (**`fad3e90`** — `chore: establish resume assistant foundation`) and initial push successfully completed; branch `main` tracks `origin/main`. Repository visibility is **user-reported** and remains unconfirmed. |
+| 1.3 | Git, AGENTS.md, handoff infrastructure | `IMPLEMENTED — AWAITING REVIEW` | Local Git repository initialized on `main`; private GitHub repository created by the **user**; `origin` configured to `the configured repository`. Initial baseline commit successfully created (**`fad3e90`** — `chore: establish resume assistant foundation`) and initial push successfully completed; branch `main` tracks `origin/main`. Repository visibility is **user-reported** and remains unconfirmed. |
 | 1.3.1 | Status-doc sync + staging finalization | `IMPLEMENTED — AWAITING REVIEW` | Status documentation synchronized with the repository state; the initial staging approval gate was subsequently **completed by the user**, which authorized the baseline commit and push. |
 | 1.3.2 | Post-push status synchronization | `IMPLEMENTED — AWAITING REVIEW` | Handoff documentation updated to reflect the successful initial commit and push (`fad3e90`, `origin/main`); this update **awaits human review** and is deliberately not staged or committed. |
 | 2.1 | Candidate evidence extraction remediation | `IMPLEMENTED — AWAITING REVIEW` | Remediation implemented per its engineering report: table evidence persistence, hyperlink relationship resolution, numbering resolution, source locations, statistics, completeness semantics, dual-artifact CLI persistence. Independent review pending; **Mission 2 remains not approved**. |
@@ -118,8 +253,8 @@ mission `APPROVED`; none of the approvals below are fabricated.**
 | 3.3 — Stage C | Source-derived entry grouping, relevance budgets, source ordering, and complete evidence outcomes (C-01 through C-04) | `APPROVED` | Independent review initially returned **REQUEST CHANGES** for SC-R1 (discarded vertically merged identity rows), SC-R2 (numbering contamination across repeated source sections), and SC-R3 (skill truncation before evidence survival). Focused remediation binds merge-connected rows and nested support using snapshot metadata, resolves numbering within the enclosing section instance, and applies the skill cap after final evidence survival. Ambiguous spans retain no asserted identity and `entry_grouping_complete=False`. Pre-approval implementation status and verification are preserved in §L: 18 added DOCX-backed regressions, 65 Stage C cases, 243 planner/CLI cases, 220 publication/matcher cases, 70 safeguards; authorized regression **1,210 collected, 1,203 passed, 7 documented exclusions, 0 failed, 11 existing warnings**. Final independent review verdict: **APPROVE WITH NON-BLOCKING OBSERVATIONS**; no new blockers, and accepted unmarked/merge-metadata limits, unreleased schema-1 history, and heading-styled technical-content observations were preserved. The project owner explicitly approved Stages A, B, and C and authorized Stage D in the Stage D assignment; Stage C is recorded APPROVED on that authority. Stages A/B historical approvals remain in force. Mission 3.3 was subsequently APPROVED at the owner closeout (2026-11-25). |
 | 3.3 — Stage D | Strict output integrity, source-aware result validation, compact provenance, and evidence-bound blueprint (D-01 through D-04) | `APPROVED` | Output contract schema **2.0.0** has mandatory complete provenance and factual bindings; source-aware `SectionPlanner.validate_result` runs before private publication. Strict types, unambiguous JSON, section/entry/selection/accounting/budget relationships, supported component/parent associations, and blueprint projections are validated. Compact source coordinates/cell provenance and extraction generation hashes are retained without duplicating the resume body. Explicit schema-1 inspection plus validated-source re-planning preserves intentional historical compatibility. Pre-approval results are preserved in §M: 110 new cases; prior planner/CLI/Stage C 308 passed; publication/matcher 220 passed; safeguards 70 passed; all 14 external schema/provenance challenges passed; full external suite 72 passed / 4 accepted assertion failures; authorized regression **1,320 collected, 1,313 passed, 7 documented exclusions, 0 failed, 11 existing warnings**. Independent Stage D review verdict: **APPROVE WITH NON-BLOCKING OBSERVATIONS**; 418 focused cases and six independent source/compatibility challenges passed, with no new external failure class. Approval is recorded under the owner's explicit conditional authorization in the Stage D independent review + Stage E assignment. Existing lexical-support, unavailable-coordinate/generation, unmarked-entry and legacy-inspection observations are preserved. Stage E was authorized and is now APPROVED; Mission 3.3 is APPROVED at the owner closeout (2026-11-25). |
 | 3.3 — Stage E | Managed end-to-end integration, portable acceptance, contract compatibility, operational documentation and final verification (E-01 through E-05) | `APPROVED` | Conditional Stage D review passed and owner-authorized approval was recorded before Stage E work. Real four-command synthetic DOCX/JD workflow now has 23 managed integration cases with Responses-envelope/analyzer validation through an offline transport, plus the portable 76-case independent acceptance matrix. The matching CLI protects consumed generation catalog/snapshot aliases before matching and immediately before publication, preserving existing errors and schemas. README and extraction/analysis/matching/planning docs describe the actual workflow and Phase 4 boundary. All 99 added cases pass; prior planner/CLI/A–D 418 pass; publication/matcher 220 pass; safeguards 70 pass. Final authorized regression: **1,419 collected, 1,412 passed, 7 documented private-source cases deselected, 0 failed, 11 existing warnings**. Stage E is APPROVED and Mission 3.3 is APPROVED at the owner closeout (2026-11-25); Phase 4 had not begun at that closeout. |
-| 4 — core vertical slice | Evidence-bound tailored-resume JSON, ATS-safe single-column DOCX, and optional LibreOffice-converted PDF generation from a schema-2 plan plus committed candidate evidence | `APPROVED` | Adds strict generation schema 1.0.0, deterministic local header, selected-only provider input (plus non-PII `technical-skills` catalog records with distinct `SK1..SKn` aliases for `skill_groups`), hard evidence-scope/order/heading validation, numeric-grounding warnings with optional strict failure, `generate-resume` CLI (JSON + `--output-docx` and/or `--output-pdf`, mode 0600), multi-provider `llm_client` (`responses`, `chat_completions`, `gemini`), and 48 offline generation tests (plus 176 tests in `test_llm_client.py`). `--output-pdf` converts rendered DOCX via headless LibreOffice (`soffice`/`libreoffice` from optional `libreoffice-writer`, 60s timeout) with zero new Python dependencies and enforces the `data/private/processed/` output boundary. Header extraction covers header-relevant records (`professional-identity`, `CONTACT`, `IDENTITY`, preamble/unclassified) plus snapshot headers/footers while blocking non-header section hyperlinks, deduplicates `mailto:`, strips verbose prefixes, and renders a 2-line contact header with compact URL display text and preserved `https://` hyperlink targets. Phase 4.3 executive single-column DOCX/PDF layout uses `0.45 in` top/bottom and `0.5 in` left/right margins, `9.5pt` body, `10pt` uppercase headings with bottom borders (`w:pBdr`), inline `Category: Skill 1 · Skill 2` skill groups, right-aligned tab-stop dates, and no `tech_stack` header dumps. Prompt v1.5.0 specifies dense ATS skills (`35–55` keywords), quantified metric preservation, headline seniority grounding, date-evidence grounding (`selected_evidence_ids`), and overlap condensation, with non-PII `repair_guidance` in retries. Live Stage 1–5 `v1.5.0` PDF-only verification (`gemini-3.5-flash-lite`, prior to final headline-seniority/date-evidence text tweak) exited `0`: `traceability_verified: True`, 0 errors, 1 `ungrounded_metric` warning at `sections[3].entries[2].dates`, 43,994-byte 2-page `%PDF-`, 33 skills across 4 categories, and metrics `85%`/`130/130`/`87.9%`/`40+` preserved. Full authorized regression: **1,502 collected, 1,495 selected, 1,494 passed, 1 skipped (optional `weasyprint` preview test), 7 documented private-source exclusions, 0 failed, 11 existing warnings**. Explicitly approved by the project owner (2026-11-26); template-filling generation remains future work (§O). |
-| 4.4 — compact 1-page budgets & ranking | Configurable section planning budgets, `--preset compact-1page`, primary-project tiering, certification parent-program diversity, inline `languages`, metadata-only experience support, non-wrapping `Education` date lines, and 1-page A4 PDF rendering | `IMPLEMENTED — AWAITING REVIEW` | Backward-compatible `plan-sections` flags (`--max-projects`, `--max-certifications`, `--projects-first`, `--include-languages`, `--preset compact-1page`), `@model_serializer` on `PlanBudgets` omitting default extension fields for legacy compatibility, primary-vs-secondary (`additional`/`archive`) project tiering, certification parent-program diversity capping (`<= 1` sub-course when parent selected, `<= 2` total per program), single inline `languages` section rendering (`bullets: []`), metadata-only `professional-experience` timeline support (`bullets: []`), compact non-wrapping `Education` date lines, deduplicated `SK...` catalog + alias-only repair hints in `resume_generator.py`, and compact executive 1-page DOCX/PDF layout (`0.38 in` top/bottom margins, `9.0pt` body/bullets, `1.05`–`1.06` line spacing). Live Stage 4–5 `compact-1page` A4 run (`gemini-3.5-flash-lite`, `v1.5.0`) exited `0`: 3 flagship projects (`[4, 4, 3]` bullets), 3 experience entries (`[3, 0, 2]` bullets), 1 education, 6 certifications, 1 languages line, 36 skill items, `traceability_verified: True` (0 errors / 1 `ungrounded_metric` warning at `summary_sentences[1]`), metrics `85%`/`130/130`/`87.9%`/`40+` preserved, and `42,467`-byte **1-page** A4 `%PDF-`. Focused tests (`test_section_planner.py` + `test_resume_generation.py`): **168 passed** (`116` + `52`); full authorized regression: **1,513 collected / 7 deselected / 1,506 selected / 1,505 passed / 1 skipped / 0 failed / 11 warnings** (§P). |
+| 4 — core vertical slice | Evidence-bound tailored-resume JSON, ATS-safe single-column DOCX, and optional LibreOffice-converted PDF generation from a schema-2 plan plus committed candidate evidence | `APPROVED` | Adds strict generation schema 1.0.0, deterministic local header, selected-only provider input (plus non-PII `technical-skills` catalog records with distinct `SK1..SKn` aliases for `skill_groups`), hard evidence-scope/order/heading validation, numeric-grounding warnings with optional strict failure, `generate-resume` CLI (JSON + `--output-docx` and/or `--output-pdf`, mode 0600), multi-provider `llm_client` (`responses`, `chat_completions`, `gemini`), and 48 offline generation tests (plus 176 tests in `test_llm_client.py`). `--output-pdf` converts rendered DOCX via headless LibreOffice (`soffice`/`libreoffice` from optional `libreoffice-writer`, 60s timeout) with zero new Python dependencies and enforces the `data/private/processed/` output boundary. Header extraction covers header-relevant records (`professional-identity`, `CONTACT`, `IDENTITY`, preamble/unclassified) plus snapshot headers/footers while blocking non-header section hyperlinks, deduplicates `mailto:`, strips verbose prefixes, and renders a 2-line contact header with compact URL display text and preserved `https://` hyperlink targets. Phase 4.3 executive single-column DOCX/PDF layout uses `0.45 in` top/bottom and `0.5 in` left/right margins, `9.5pt` body, `10pt` uppercase headings with bottom borders (`w:pBdr`), inline `Category: Skill 1 · Skill 2` skill groups, right-aligned tab-stop dates, and no `tech_stack` header dumps. Prompt v1.5.0 specifies dense ATS skills (`35–55` keywords), quantified metric preservation, headline seniority grounding, date-evidence grounding (`selected_evidence_ids`), and overlap condensation, with non-PII `repair_guidance` in retries. Live Stage 1–5 `v1.5.0` PDF-only verification (`gemini-3.5-flash-lite`, prior to final headline-seniority/date-evidence text tweak) exited `0`: `traceability_verified: True`, 0 errors, 1 `ungrounded_metric` warning at `sections[3].entries[2].dates`, 43,994-byte 2-page `%PDF-`, 33 skills across 4 categories, and metrics (four source-checked values) preserved. Full authorized regression: **1,502 collected, 1,495 selected, 1,494 passed, 1 skipped (optional `weasyprint` preview test), 7 documented private-source exclusions, 0 failed, 11 existing warnings**. Explicitly approved by the project owner (2026-11-26); template-filling generation remains future work (§O). |
+| 4.4 — compact 1-page budgets & ranking | Configurable section planning budgets, `--preset compact-1page`, primary-project tiering, certification parent-program diversity, inline `languages`, metadata-only experience support, non-wrapping `Education` date lines, and 1-page A4 PDF rendering | `IMPLEMENTED — AWAITING REVIEW` | Backward-compatible `plan-sections` flags (`--max-projects`, `--max-certifications`, `--projects-first`, `--include-languages`, `--preset compact-1page`), `@model_serializer` on `PlanBudgets` omitting default extension fields for legacy compatibility, primary-vs-secondary (`additional`/`archive`) project tiering, certification parent-program diversity capping (`<= 1` sub-course when parent selected, `<= 2` total per program), single inline `languages` section rendering (`bullets: []`), metadata-only `professional-experience` timeline support (`bullets: []`), compact non-wrapping `Education` date lines, deduplicated `SK...` catalog + alias-only repair hints in `resume_generator.py`, and compact executive 1-page DOCX/PDF layout (`0.38 in` top/bottom margins, `9.0pt` body/bullets, `1.05`–`1.06` line spacing). Live Stage 4–5 `compact-1page` A4 run (`gemini-3.5-flash-lite`, `v1.5.0`) exited `0`: 3 flagship projects (`[4, 4, 3]` bullets), 3 experience entries (`[3, 0, 2]` bullets), 1 education, 6 certifications, 1 languages line, 36 skill items, `traceability_verified: True` (0 errors / 1 `ungrounded_metric` warning at `summary_sentences[1]`), metrics (four source-checked values) preserved, and `42,467`-byte **1-page** A4 `%PDF-`. Focused tests (`test_section_planner.py` + `test_resume_generation.py`): **168 passed** (`116` + `52`); full authorized regression: **1,513 collected / 7 deselected / 1,506 selected / 1,505 passed / 1 skipped / 0 failed / 11 warnings** (§P). |
 
 ---
 
@@ -262,6 +397,39 @@ against source during Mission 1.3 inspection.)
 
 ## E. Current Stopping Point
 
+- **§W — Stage 5 live-test hardening (`IMPLEMENTED — AWAITING REVIEW`, 2026-11-28).**
+  Each planned entry carries its own `allowed_evidence_ids`. When a bullet cites a sibling entry, repair feedback lists the target entry’s permitted aliases without including draft text.
+  If no selected evidence directly matches and the section cap binds, the planner prioritizes education and certifications while preserving output order. The generation prompt emphasizes grounded transferable evidence, and the JD match breakdown flags low direct support using aggregate counts.
+  DOCX rendering uses one abbreviated month style, spaces month-range separators, omits punctuation-only metadata, and joins skills consistently. Synthetic DOCX tests verify body order from name and contact to summary, no layout tables or header/footer text, and entry titles with right-tabbed dates in the same paragraph.
+  Focused suite: **126 passed**. Full authorized regression: **1,604 collected / 7 deselected / 1,597 passed / 0 failed / 11 existing warnings**. `pip check` and `git diff --check` passed.
+
+- **Stage 5 repair reliability & diagnostics (`IMPLEMENTED — AWAITING REVIEW`,
+  2026-11-28)** hardens the existing bounded repair pass without weakening
+  grounding, schema, or privacy checks:
+  - `ResumeGenerator` / `CoverLetterGenerator` accept an opt-in
+    `max_repair_attempts` (default `1`, preserving single-retry behavior) and
+    loop up to that many repairs, feeding each failed attempt's deduplicated
+    `repair_details` into the next attempt.
+  - Exhausted repair loops now attach the final attempt's sanitized
+    `repair_details` to the raised generation error instead of dropping them.
+  - Identical `(code, location, message)` repair entries are deduplicated in
+    order before the 20-entry cap.
+  - `pipeline.py` requests `max_repair_attempts=2` for both resume and cover
+    letter Stage 5 runs so a first repair that introduces a stray citation
+    mismatch still gets one further bounded chance.
+  - Repair guidance in `prompts.py` now explicitly requests only targeted edits
+    at the listed error locations, preserving valid sections/paragraphs.
+  - Surgical previous-draft echo was deliberately **not** enabled: existing
+    privacy tests require `_repair_input()` to remain draft-free.
+  - `ui.py` appends up to three allowlisted `code`/`location` values from
+    `repair_details` to Stage 5 validation advice, keeping the safe fallback
+    when none are present and never rendering arbitrary message content.
+  - Focused tests: **117 passed** (`test_resume_generation.py`,
+    `test_cover_letter.py`, `test_pipeline_and_ui.py`). Full authorized
+    regression: **1,599 collected / 7 deselected / 1,592 passed / 0 failed /
+    11 existing warnings**. `pip check` and `git diff --check` pass. Nothing
+    staged or committed.
+
 - **Phase 4.4 (`IMPLEMENTED — AWAITING REVIEW`, 2026-11-27)** extends
   section planning and compact PDF rendering while preserving **Phase 4 core
   (`APPROVED`, 2026-11-26)** and all Stages A–E invariants (§P):
@@ -283,7 +451,7 @@ against source during Mission 1.3 inspection.)
     `v1.5.0`): `traceability_verified: True` (0 errors / 1 `ungrounded_metric`
     warning at `summary_sentences[1]`), 3 flagship projects (`[4, 4, 3]` bullets),
     3 experience entries (`[3, 0, 2]` bullets), 1 education, 6 certifications,
-    1 languages line, 36 skills, metrics `85%`/`130/130`/`87.9%`/`40+` preserved,
+    1 languages line, 36 skills, metrics (four source-checked values) preserved,
     and `42,467`-byte **1-page** `%PDF-`.
   - Focused tests (`test_section_planner.py` + `test_resume_generation.py`):
     **168 passed**; full authorized regression: **1,513 collected / 7 deselected /
@@ -310,8 +478,7 @@ against source during Mission 1.3 inspection.)
   final headline-seniority/date-evidence prompt text addition) passed
   (`gemini-3.5-flash-lite`, `traceability_verified: True`, 0 errors /
   1 `ungrounded_metric` warning at `sections[3].entries[2].dates`, 43,994-byte
-  2-page `%PDF-`, 33 skills across 4 categories, metrics `85%`/`130/130`/
-  `87.9%`/`40+` preserved). Full authorized synthetic regression: 1,502
+  2-page `%PDF-`, 33 skills across 4 categories, metrics (four source-checked values) preserved). Full authorized synthetic regression: 1,502
   collected / 1,495 selected / 1,494 passed / 1 skipped (optional `weasyprint`
   preview test) / 7 documented private-source exclusions / 0 failed / 11
   existing warnings. **Owner-approved (2026-11-26)**; template-filling generation
@@ -436,7 +603,7 @@ against source during Mission 1.3 inspection.)
     **`fad3e90`** (`chore: establish resume assistant foundation`) on
     `main`, pushed to `origin/main`.
   - The **GitHub remote is configured**: `origin` →
-    `https://github.com/AlaaBadawii/Resume_Assistan.git`.
+    `the configured repository`.
   - The **initial working tree was clean after the push** (re-verified at
     the start of Mission 1.3.2).
   - **Future implementation missions must preserve the existing baseline**
@@ -456,10 +623,10 @@ Historical implementation runs: 2026-11-15; Mission 2.1.2 verification: 2026-11-
 | `pytest` → **37 passed**, 3 warnings (pre-existing `FutureWarning` from python-oxml) | **Agent-executed** (Mission 1.2 end and Mission 1.3 baseline) |
 | `pip check` → "No broken requirements found" | **Agent-executed** (Mission 1.3 baseline) |
 | `.gitignore` real-Git verification: 10 sensitive paths ignored, 12 legitimate paths trackable, 0 files tracked pre-staging | **Agent-executed** (Mission 1.3, `git check-ignore` in initialized repo) |
-| Master Resume SHA-256 unchanged by extraction (`a2796902…8f42a5`) | **Agent-executed** (test `test_master_resume_untouched`, Mission 1.3 run) |
+| Master Resume SHA-256 unchanged by extraction | **Agent-executed** (test `test_master_resume_untouched`, Mission 1.3 run) |
 | 10 Mission 2 defects confirmed by line-level source inspection (`evidence.py`, `extractor.py`) | **Independently inspected** (Mission 1.3 code review) |
-| GitHub repository creation (`AlaaBadawii/Resume_Assistan`) | **User-reported** — not independently verified |
-| `origin` remote configuration = `https://github.com/AlaaBadawii/Resume_Assistan.git` | **User-executed; independently confirmed** through supplied `git remote -v` output (Mission 1.3.2) |
+| GitHub repository creation (`the configured repository`) | **User-reported** — not independently verified |
+| `origin` remote configuration = `the configured repository` | **User-executed; independently confirmed** through supplied `git remote -v` output (Mission 1.3.2) |
 | Initial commit creation (`fad3e90`) and push to `origin/main` | **User-executed**, based on supplied terminal output (Mission 1.3.2) |
 | Branch `main` tracking `origin/main` | **User-executed; confirmed** through supplied terminal output (Mission 1.3.2: `git status -sb`, `git branch -vv`) |
 | Post-push repository state (`fad3e90`, clean working tree) | **Independently confirmed** by agent via `git status -sb`, `git log -1`, `git remote -v`, `git branch -vv` (Mission 1.3.2) |
@@ -1470,8 +1637,7 @@ headless LibreOffice (`libreoffice-writer`).
   2-page `%PDF-` output with `traceability_verified: True` (0 errors, 1
   heuristic `ungrounded_metric` warning at `sections[3].entries[2].dates`),
   41-word summary (3 sentences), 4 categorized `skill_groups` (33 items),
-  4 sections, and preserved quantified metrics (`85%`, `130/130`, `87.9%`,
-  `40+`) without retaining a `.docx` file.
+  4 sections, and preserved quantified metrics ((four source-checked values)) without retaining a `.docx` file.
 - `pip check`, `git diff --check`, and `git check-ignore -v .env data/private`
   pass. No Python runtime dependencies were added.
 
@@ -1550,7 +1716,7 @@ headless LibreOffice (`libreoffice-writer`).
   selected / 1,505 passed / 1 skipped (optional `weasyprint` preview test) /
   0 failed / 11 existing warnings** (preserving the 7 documented
   private-Master-Resume exclusions).
-- **Live Stages 4 & 5 Verification (`first_live_run`, owner-authorized, SHA prefix `67798551`):**
+- **Live Stages 4 & 5 Verification (`first_live_run`, owner-authorized):**
   - `plan-sections --preset compact-1page`: `selected_evidence_records: 397`,
     `planned_sections: 7` (`projects`: 3 primary entries `[108, 82, 38]` from
     `independent-software-and-ai-projects`, `professional-experience`: 3,
@@ -1562,7 +1728,7 @@ headless LibreOffice (`libreoffice-writer`).
     `skill_groups` (36 skill items), `projects` bullets `[4, 4, 3]`,
     `professional-experience` bullets `[3, 0, 2]`, `education` `[0]`,
     `certifications` `[0, 0, 0, 0, 0, 0]`, `languages` `[0]`, metrics
-    `85%`/`130/130`/`87.9%`/`40+` preserved, and `42,467`-byte **1-page** A4
+    (four source-checked values) preserved, and `42,467`-byte **1-page** A4
     `%PDF-`.
 - `pip check`, `git diff --check`, and `git check-ignore -v .env data/private`
   pass. No Python runtime dependencies were added.
@@ -1586,7 +1752,7 @@ headless LibreOffice (`libreoffice-writer`).
   - Updated `_is_technical_skill_catalog_record` with `_is_top_level_technical_heading` so `Heading 2+` subsection/category headers inside `technical-skills` pass through to `technical_skills_evidence` while `Heading 1` section banners stay excluded.
   - Added `_normalize_skill_grounding_text` in `_skill_grounded_in_evidence` to standardize Unicode dash variants (`\u2010`–`\u2014`, `\u2212`) to ASCII `-` and collapse whitespace while maintaining strict verbatim boundary matching for hyphenated, `@`, and parenthetical acronym terms (`Human-in-the-Loop`, `Precision@K`, `LLM-as-a-Judge`, `Role-Based Access Control (RBAC)`, `Keyword Search (BM25)`).
 - **Release Hygiene & Licensing (`LICENSE`, `pyproject.toml`, `.env.example`, `README.md`):**
-  - Added MIT `LICENSE` (`Copyright (c) 2026 Alaa Badawii`) and `license = { file = "LICENSE" }` in `pyproject.toml`.
+  - Added MIT `LICENSE` (`project copyright notice`) and `license = { file = "LICENSE" }` in `pyproject.toml`.
   - Documented `LLM_PROVIDER=gemini` and standard OpenAI-compatible gateways (`chat_completions` / `responses`) as primary quickstart options in `.env.example`, and synced `README.md` + `docs/PROJECT_STATUS.md`.
 
 ### Verification

@@ -9,6 +9,7 @@ import stat
 import subprocess
 import warnings
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
 
 import gradio as gr
@@ -19,6 +20,7 @@ import main as app_main
 from resume_assistant import cli as cli_module
 from resume_assistant import docx_renderer, pipeline as pipeline_module
 from resume_assistant import ui as ui_module
+from resume_assistant.cover_letter_generator import CoverLetterGenerationError
 from resume_assistant.filenames import build_resume_stem
 from resume_assistant.job_analyzer import (
     JobAnalysisConflictError,
@@ -437,6 +439,42 @@ def test_pipeline_boilerplate_jd_slug_skips_generic_headings():
     assert 'objective' not in slug
 
 
+def test_pipeline_requests_two_bounded_stage_five_repairs(
+    tmp_path, monkeypatch, cold_ui_project
+):
+    recorded = {}
+
+    def fail_resume(**kwargs):
+        recorded['resume'] = kwargs.get('max_repair_attempts')
+        raise ResumeGenerationError('synthetic stage-five failure')
+
+    def fail_letter(**kwargs):
+        recorded['letter'] = kwargs.get('max_repair_attempts')
+        raise CoverLetterGenerationError('synthetic stage-five failure')
+
+    monkeypatch.setattr(cli_module, 'run_generate_resume', fail_resume)
+    monkeypatch.setattr(cli_module, 'run_generate_cover_letter', fail_letter)
+
+    with pytest.raises(pipeline_module.PipelineStageError):
+        pipeline_module.run_resume_pipeline(
+            JOB_TEXT,
+            preset='compact-1page',
+            page_size='A4',
+            sleep_fn=lambda _seconds: None,
+            project_root=tmp_path,
+        )
+    with pytest.raises(pipeline_module.PipelineStageError):
+        pipeline_module.run_cover_letter_pipeline(
+            JOB_TEXT,
+            preset='compact-1page',
+            page_size='A4',
+            sleep_fn=lambda _seconds: None,
+            project_root=tmp_path,
+        )
+
+    assert recorded == {'resume': 2, 'letter': 2}
+
+
 @pytest.mark.parametrize(('name', 'role', 'company', 'expected'), [
     ('Jane Doe', 'AI Engineer', 'Acme', 'JaneDoe_AI_Engineer_Acme'),
     ('Jane Doe', 'AI Engineer', None, 'JaneDoe_AI_Engineer'),
@@ -564,6 +602,79 @@ def test_stage_two_error_messages_are_specific_and_content_free(
     assert CONTACT_EMAIL not in rendered_heading + detail
 
 
+def test_stage_five_error_banner_lists_safe_codes_and_leaks_no_pii():
+    details = [
+        {
+            'code': 'skill_not_planned',
+            'location': 'skill_groups[2].skills[3]',
+            'message': CONTACT_EMAIL,
+        },
+        {
+            'code': 'entry_evidence_out_of_scope',
+            'location': 'sections[0].entries[1].bullets[1]',
+            'message': NAME,
+        },
+        {
+            'code': 'skill_not_planned',
+            'location': 'skill_groups[2].skills[3]',
+            'message': 'duplicate entry',
+        },
+        {
+            'code': 'bad code with spaces',
+            'location': CONTACT_EMAIL,
+            'message': CONTACT_EMAIL,
+        },
+        {
+            'code': 'contact_pii',
+            'location': 'summary_sentences[0]',
+            'message': CONTACT_EMAIL,
+        },
+    ]
+    heading, detail = ui_module._friendly_error_summary(
+        pipeline_module.PipelineStageError(
+            5,
+            ResumeGenerationError('failed', repair_details=details),
+        )
+    )
+    assert 'Resume Validation Failed' in heading
+    assert 'Validation checks failed:' in detail
+    assert 'skill_not_planned (skill_groups[2].skills[3])' in detail
+    assert 'entry_evidence_out_of_scope (sections[0].entries[1].bullets[1])' in detail
+    assert 'contact_pii (summary_sentences[0])' in detail
+    assert 'bad code' not in detail
+    assert CONTACT_EMAIL not in heading + detail
+    assert NAME not in heading + detail
+
+    letter_heading, letter_detail = ui_module._friendly_error_summary(
+        pipeline_module.PipelineStageError(
+            5,
+            CoverLetterGenerationError(
+                'failed',
+                repair_details=[{
+                    'code': 'evidence_not_selected',
+                    'location': 'body_paragraphs[0]',
+                    'message': CONTACT_EMAIL,
+                }],
+            ),
+        )
+    )
+    assert 'Cover Letter Validation Failed' in letter_heading
+    assert 'evidence_not_selected (body_paragraphs[0])' in letter_detail
+    assert CONTACT_EMAIL not in letter_heading + letter_detail
+
+
+def test_stage_five_error_banner_keeps_safe_fallback_without_details():
+    heading, detail = ui_module._friendly_error_summary(
+        pipeline_module.PipelineStageError(
+            5, ResumeGenerationError(CONTACT_EMAIL)
+        )
+    )
+    assert 'Resume Validation Failed' in heading
+    assert 'Validation checks failed:' not in detail
+    assert 'evidence citations' in detail
+    assert CONTACT_EMAIL not in heading + detail
+
+
 def test_gradio_ui_build_handlers_and_loopback_launch(tmp_path, caplog):
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter('always', DeprecationWarning)
@@ -665,6 +776,36 @@ def test_gradio_ui_build_handlers_and_loopback_launch(tmp_path, caplog):
     assert '### Software Engineer' in ok_prev
     assert ok_pdf == str(fake_pdf)
     assert ok_docx == str(fake_docx)
+
+    low_match = SimpleNamespace(
+        pdf_page_count=1,
+        traceability_verified=True,
+        model='synthetic-model',
+        prompt_version='1.0.0',
+        skill_count=0,
+        cache_hit=True,
+        master_sha256='a' * 64,
+        run_dir='/tmp/synthetic-run',
+        overflow_warning=None,
+        findings=(),
+        planned_section_counts=(('education', 1), ('certifications', 2)),
+        supported_count=0,
+        partial_count=0,
+        gap_count=3,
+        not_assessable_count=0,
+        supported_requirements=(),
+        partial_requirements=(),
+        gap_requirements=('Synthetic JD requirement',),
+        compact_tier=0,
+    )
+    low_match_markdown = ui_module.format_result_markdown(low_match, 'A4')
+    assert '**Low Direct Match:**' in low_match_markdown
+    assert 'does not claim unsupported JD skills' in low_match_markdown
+    high_match_markdown = ui_module.format_result_markdown(
+        SimpleNamespace(**{**low_match.__dict__, 'supported_count': 2, 'gap_count': 1}),
+        'A4',
+    )
+    assert '**Low Direct Match:**' not in high_match_markdown
 
     # A Gradio path-policy failure normally happens after the handler. It
     # must still clear both downloads and must not log the rejected path.

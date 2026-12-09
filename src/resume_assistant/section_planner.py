@@ -13,9 +13,11 @@ resume-generation stage.
 
 import re
 from collections.abc import Callable, Mapping
+from functools import partial
 from pydantic import ValidationError
 from pydantic_core import PydanticSerializationError
 
+from resume_assistant.compact_selection import CoverageIndex, best_combination
 from resume_assistant.evidence import CONTACT_PREFIXES, _is_contact_text
 from resume_assistant.job_models import JOB_ANALYSIS_SCHEMA_VERSION, JobDescriptionAnalysis
 from resume_assistant.legacy_section_plan import LegacyResumeSectionPlan
@@ -35,7 +37,7 @@ from resume_assistant.models import (
 )
 from resume_assistant.section_detector import TOP_LEVEL_NUMBER_PATTERN, _identifier_for
 from resume_assistant.section_plan import (
-    PLAN_SCHEMA_VERSION, PLANNER_VERSION, OUTPUT_SECTION_ORDER, SECTION_HEADING_TEXT,
+    PLAN_SCHEMA_VERSION, PLANNER_VERSION, COMPACT_PLANNER_VERSION, OUTPUT_SECTION_ORDER, SECTION_HEADING_TEXT,
     SOURCE_SECTION_TO_OUTPUT_SECTION, BACKGROUND_SECTION_REFERENCES, SECTION_EVIDENCE_TYPES,
     DEFAULT_BUDGETS, COMPACT_1PAGE_PRESET, ENTRY_GROUPED_SECTIONS, SUPPORTED_STATUSES, SKILL_TIER_ORDER,
     PlanningMetadata, TargetJobContext, SkillRequirementAssociation, PlannedSkill,
@@ -642,6 +644,43 @@ def _cert_program_relations(
     return parent_for, subcourse_of
 
 
+def _kept_sections(priorities, order, cap):
+    low_overlap = all(value >= 3 for value in priorities.values())
+    def rank(section):
+        transferable = low_overlap and section in ('education', 'certifications')
+        return priorities[section], not transferable, order.index(section)
+    return set(sorted(priorities, key=rank)[:cap])
+
+
+def _compact_projects(entries, legacy, coverage, other_ids, priority, fixed_sections, budgets):
+    masks = [coverage.mask(entry.selected_evidence_ids) for entry in entries]
+    primary = [not _is_secondary_project_section(e.source_section_reference) for e in entries]
+    ranks = [min(map(priority, e.selected_evidence_ids)) for e in entries]
+    other_hits = [not other_ids.isdisjoint(e.selected_evidence_ids) for e in entries]
+    fixed_priorities = {s.section_id: min(map(priority, s.selected_evidence_ids)) for s in fixed_sections}
+    fixed_masks = {s.section_id: coverage.mask(s.selected_evidence_ids) for s in fixed_sections}
+    # Project membership affects the final cap only through its best original citation.
+    outcomes = {}
+    for rank in range(4):
+        kept = _kept_sections({**fixed_priorities, 'projects': rank},
+                              budgets.section_order(), budgets.max_output_sections)
+        mask = 0
+        for section in kept - {'projects'}:
+            mask |= fixed_masks[section]
+        outcomes[rank] = (mask, 'projects' in kept)
+
+    def score(group):
+        mask, retained = outcomes[min(ranks[i] for i in group)]
+        if retained:
+            for i in group:
+                mask |= masks[i]
+        other = sum(other_hits[i] for i in group) if retained else 0
+        return (*coverage.score(mask), other,
+                sum(primary[i] for i in group), tuple(-i for i in group))
+
+    return best_combination(len(entries), len(legacy), legacy, score)
+
+
 def _select_section_evidence(
     records: list[EvidenceRecord],
     priority_for: Callable[[str], int],
@@ -652,6 +691,7 @@ def _select_section_evidence(
     headings: set[str],
     snapshot: DocumentSnapshot | None,
     section_id: str | None = None,
+    compact_selector=None,
     records_by_id: Mapping[str, EvidenceRecord] | None = None,
 ) -> tuple[list[str], list[str], list[PlannedResumeEntry]]:
     '''Select records under a budget after relevance ranking.
@@ -721,6 +761,8 @@ def _select_section_evidence(
                 chosen_entries.add(entry_index)
     else:
         chosen_entries = set(entry_order[:budget])
+    if compact_selector is not None:
+        chosen_entries = set(compact_selector(entries, chosen_entries))
     selected_entries = [entry for index, entry in enumerate(entries) if index in chosen_entries]
     selected_set = {
         evidence_id for entry in selected_entries for evidence_id in entry.selected_evidence_ids
@@ -824,13 +866,15 @@ class SectionPlanner:
         catalog: CandidateEvidenceCatalog,
         snapshot: DocumentSnapshot | None = None,
         *,
+        compact: bool = False,
         manifest_available: bool = False,
         extraction_generation: ExtractionGenerationIdentity | None = None,
     ) -> ResumeSectionPlan:
         sources = self._prepare_inputs(analysis, match, catalog, snapshot)
         try:
             result = self._build_plan(
-                *sources, manifest_available=manifest_available,
+                *sources, version=COMPACT_PLANNER_VERSION if compact else PLANNER_VERSION,
+                manifest_available=manifest_available,
                 extraction_generation=extraction_generation,
             )
             self._validate_source_facts(
@@ -863,7 +907,7 @@ class SectionPlanner:
                 extraction_generation=extraction_generation,
             )
             expected = self._build_plan(
-                *sources, manifest_available=manifest_available,
+                *sources, version=restored.planning_metadata.planner_version, manifest_available=manifest_available,
                 extraction_generation=extraction_generation,
             )
         except (ValidationError, PydanticSerializationError):
@@ -970,7 +1014,7 @@ class SectionPlanner:
                 raise SectionPlannerError('Summary identity statements do not preserve original professional evidence.')
 
     def _build_plan(
-        self, analysis, match, catalog, snapshot, *, manifest_available, extraction_generation,
+        self, analysis, match, catalog, snapshot, *, version, manifest_available, extraction_generation,
     ) -> ResumeSectionPlan:
         '''One approved selection implementation shared by production and result validation.'''
         records_by_id = {record.evidence_id: record for record in catalog.evidence_records}
@@ -996,6 +1040,7 @@ class SectionPlanner:
             if requirement.category in ('required_skills', 'preferred_skills'):
                 skill_requirements.append(requirement)
         preferred_matched -= required_matched
+        other_citations = other_matched.copy()
         other_matched -= required_matched | preferred_matched
 
         def _evidence_priority(evidence_id: str) -> int:
@@ -1098,11 +1143,20 @@ class SectionPlanner:
 
         # --- Select whole source groups before applying the output-section cap ---
         ordered_sections: list[PlannedSection] = []
-        for section_id in section_order:
+        compact = version == COMPACT_PLANNER_VERSION
+        selection_order = sorted(section_order, key=lambda s: compact and s == 'projects')
+        for section_id in selection_order:
             pool = section_pools[section_id]
             if not pool:
                 continue
             budget = effective_budgets[section_id]
+            compact_selector = None
+            if compact and section_id == 'projects':
+                index = CoverageIndex(match, (r for r in records_by_id.values() if r.evidence_id in eligible_ids))
+                compact_selector = partial(
+                    _compact_projects, coverage=index, other_ids=other_citations, priority=_evidence_priority,
+                    fixed_sections=ordered_sections, budgets=self.budgets,
+                )
             selected_ids, budget_excluded_ids, entries = _select_section_evidence(
                 pool,
                 _evidence_priority,
@@ -1111,7 +1165,7 @@ class SectionPlanner:
                 eligible_ids=eligible_ids,
                 headings=headings,
                 snapshot=snapshot,
-                section_id=section_id,
+                section_id=section_id, compact_selector=compact_selector,
                 records_by_id=records_by_id,
             )
             for evidence_id in budget_excluded_ids:
@@ -1140,14 +1194,15 @@ class SectionPlanner:
                 )
             )
 
-        ranked_sections = sorted(
-            ordered_sections,
-            key=lambda section: (
-                min(_evidence_priority(evidence_id) for evidence_id in section.selected_evidence_ids),
-                section_order.index(section.section_id),
-            ),
-        )
-        kept_sections = {section.section_id for section in ranked_sections[: self.budgets.max_output_sections]}
+        section_priorities = {
+            section.section_id: min(
+                _evidence_priority(evidence_id)
+                for evidence_id in section.selected_evidence_ids
+            )
+            for section in ordered_sections
+        }
+        kept_sections = _kept_sections(section_priorities, section_order, self.budgets.max_output_sections)
+        ordered_sections.sort(key=lambda section: section_order.index(section.section_id))
         for section in ordered_sections:
             if section.section_id not in kept_sections:
                 for evidence_id in section.selected_evidence_ids:
@@ -1267,6 +1322,7 @@ class SectionPlanner:
 
         return ResumeSectionPlan(
             planning_metadata=PlanningMetadata(
+                planner_version=version,
                 source_candidate_evidence_schema_version=catalog.schema_version,
                 source_job_analysis_schema_version=analysis.schema_version,
                 source_job_match_schema_version=match.schema_version,

@@ -249,6 +249,20 @@ def test_stage_c_maximum_output_sections_is_applied_after_relevance():
     _assert_accounting(plan, records)
 
 
+def test_stage_c_low_overlap_retains_transferable_sections():
+    records = [
+        *_entry('low-overlap-project', EvidenceType.PROJECT, PROJECTS, 10, text='Low overlap project'),
+        *_entry('low-overlap-degree', EvidenceType.EDUCATION, 'education', 20, text='Low overlap degree'),
+        *_entry('low-overlap-certificate', EvidenceType.CERTIFICATION, CERTIFICATIONS, 30, text='Low overlap certificate'),
+    ]
+    plan = _plan(records, max_output_sections=2)
+    assert {section.section_id for section in plan.ordered_sections} == {
+        'education',
+        'certifications',
+    }
+    _assert_accounting(plan, records)
+
+
 def test_stage_c_empty_filtered_sections_do_not_consume_section_budget():
     records = [
         _record('contact', EvidenceType.PROFESSIONAL_SUMMARY, 'Email: synthetic@example.invalid', 'professional-identity', 1),

@@ -1,0 +1,4 @@
+interface:
+  display_name: "Feature Spec"
+  short_description: "Prepare the next dependency-ready feature package"
+  default_prompt: "Use $feature-spec to inspect the roadmap and prepare the next feature package for owner approval."

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import re
 from html import escape
 from pathlib import Path
 from typing import Any, Callable, Optional
@@ -262,6 +263,17 @@ def format_result_markdown(result: PipelineResult, page_size: str) -> str:
             f'**Not Assessable:** `{result.not_assessable_count}`'
         ),
     ])
+    assessed_count = result.supported_count + result.partial_count + result.gap_count
+    low_direct_match = result.gap_count > 0 and (
+        result.supported_count == 0
+        or result.supported_count / assessed_count < 0.25
+    )
+    if low_direct_match:
+        lines.append(
+            '- **Low Direct Match:** Few JD-specific requirements are supported by '
+            'selected evidence; the resume emphasizes grounded transferable evidence '
+            'and does not claim unsupported JD skills.'
+        )
     if result.supported_requirements:
         lines.extend([
             '',
@@ -333,6 +345,49 @@ def format_cover_letter_markdown(result: CoverLetterResult, page_size: str) -> s
     return '\n'.join(lines)
 
 
+_SAFE_VALIDATION_CODE = re.compile(r'[A-Za-z0-9_-]{1,64}\Z')
+_SAFE_VALIDATION_LOCATION = re.compile(r'[A-Za-z0-9_.\[\]-]{1,120}\Z')
+
+
+def _safe_validation_summary(error: Exception) -> str:
+    '''Render at most three allowlisted validation codes/locations, or nothing.'''
+    details = getattr(error, 'repair_details', None)
+    if not isinstance(details, list):
+        return ''
+    rendered: list[str] = []
+    seen: set[tuple[str, Optional[str]]] = set()
+    for detail in details:
+        if not isinstance(detail, dict):
+            continue
+        code = detail.get('code')
+        if not isinstance(code, str) or not _SAFE_VALIDATION_CODE.fullmatch(code):
+            continue
+        location = detail.get('location')
+        safe_location = (
+            location
+            if isinstance(location, str)
+            and _SAFE_VALIDATION_LOCATION.fullmatch(location)
+            else None
+        )
+        key = (code, safe_location)
+        if key in seen:
+            continue
+        seen.add(key)
+        rendered.append(
+            f'{code} ({safe_location})' if safe_location else code
+        )
+        if len(rendered) >= 3:
+            break
+    if not rendered:
+        return ''
+    return 'Validation checks failed: ' + ', '.join(rendered) + '.'
+
+
+def _with_validation_summary(advice: str, error: Exception) -> str:
+    summary = _safe_validation_summary(error)
+    return f'{advice} {summary}' if summary else advice
+
+
 def _friendly_error_summary(error: Exception) -> tuple[str, str]:
     '''Only application-owned guidance and a numeric HTTP status may reach logs/UI.'''
     stage = None
@@ -369,11 +424,21 @@ def _friendly_error_summary(error: Exception) -> tuple[str, str]:
     if isinstance(error, UserInstructionsError):
         return prefix + 'Invalid Instructions', 'Remove the candidate name and contact details from the optional instructions.'
     if isinstance(error, CoverLetterGenerationError):
-        return (prefix + 'Cover Letter Validation Failed',
-                'Verify the source evidence and use a model that follows the required schema and evidence citations.')
+        return (
+            prefix + 'Cover Letter Validation Failed',
+            _with_validation_summary(
+                'Verify the source evidence and use a model that follows the required schema and evidence citations.',
+                error,
+            ),
+        )
     if isinstance(error, ResumeGenerationError):
-        return (prefix + 'Resume Validation Failed',
-                'Verify the source evidence and use a model that follows the required schema and evidence citations.')
+        return (
+            prefix + 'Resume Validation Failed',
+            _with_validation_summary(
+                'Verify the source evidence and use a model that follows the required schema and evidence citations.',
+                error,
+            ),
+        )
     if isinstance(error, PdfRenderError):
         return prefix + 'PDF Export Failed', _STAGE_ADVICE[5]
     if isinstance(error, DocxRenderError):

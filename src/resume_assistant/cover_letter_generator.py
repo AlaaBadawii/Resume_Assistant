@@ -34,6 +34,7 @@ from resume_assistant.resume_generator import (
     HydratedGenerationInput,
     ResumeGenerationError,
     _FENCED_BLOCK_PATTERN,
+    _dedupe_repair_details,
     _numeric_tokens,
     _pii_spans,
     _reject_json_constant,
@@ -330,9 +331,11 @@ def _repair_input(original_input: str, details: Iterable[dict[str, str]]) -> str
         {
             'errors': _sanitize_repair_details(details),
             'repair_guidance': (
-                'Return the complete cover-letter JSON object again. Cite ONLY selected '
-                'E... aliases from ordered_sections, '
-                'remove unsupported numbers and contact details, keep the grounded '
+                'Return the complete cover-letter JSON object again. Make ONLY '
+                'targeted edits at the listed error locations. Preserve every valid '
+                'paragraph, sentence, and citation that is not listed as failing. '
+                'Cite ONLY selected E... aliases from ordered_sections, remove '
+                'unsupported numbers and contact details, keep the grounded '
                 'salutation and sign-off format, and do not include the candidate name.'
             ),
         },
@@ -348,10 +351,15 @@ def _repair_input(original_input: str, details: Iterable[dict[str, str]]) -> str
 
 
 class CoverLetterGenerator:
-    '''One provider call plus at most one bounded repair retry.'''
+    '''One provider call plus bounded repair retries (default: one).'''
 
-    def __init__(self, client: AgentRouterClient) -> None:
+    def __init__(
+        self, client: AgentRouterClient, *, max_repair_attempts: int = 1
+    ) -> None:
+        if type(max_repair_attempts) is not int or max_repair_attempts < 0:
+            raise ValueError('max_repair_attempts must be a non-negative integer.')
         self._client = client
+        self._max_repair_attempts = max_repair_attempts
 
     def _attempt(
         self,
@@ -371,8 +379,10 @@ class CoverLetterGenerator:
         if not report.traceability_verified:
             raise CoverLetterGenerationError(
                 'Generated cover letter requires repair.',
-                repair_details=[{'code': f.code, 'location': f.location, 'message': f.message}
-                                for f in report.findings if f.severity == 'error'],
+                repair_details=_dedupe_repair_details([
+                    {'code': f.code, 'location': f.location, 'message': f.message}
+                    for f in report.findings if f.severity == 'error'
+                ]),
             )
         return payload, report
 
@@ -387,19 +397,32 @@ class CoverLetterGenerator:
             hydrated = hydrate_plan_evidence(plan, catalog, snapshot, manifest)
         except ResumeGenerationError as error:
             raise CoverLetterGenerationError(str(error)) from None
-        input_text, id_by_alias = _letter_input(hydrated)
-        for attempt in range(2):
+        original_input, id_by_alias = _letter_input(hydrated)
+        input_text = original_input
+        for attempt in range(self._max_repair_attempts + 1):
             try:
                 payload, report = self._attempt(
                     input_text, plan, catalog, hydrated.header, id_by_alias,
                 )
                 break
             except CoverLetterGenerationError as error:
-                if attempt:
+                if attempt >= self._max_repair_attempts:
+                    if self._max_repair_attempts == 1:
+                        message = (
+                            'Provider output failed validation after one repair retry.'
+                        )
+                    else:
+                        message = (
+                            'Provider output failed validation after '
+                            f'{self._max_repair_attempts} repair attempts.'
+                        )
                     raise CoverLetterGenerationError(
-                        'Provider output failed validation after one repair retry.'
+                        message,
+                        repair_details=_sanitize_repair_details(
+                            error.repair_details
+                        ),
                     ) from None
-                input_text = _repair_input(input_text, error.repair_details)
+                input_text = _repair_input(original_input, error.repair_details)
         return CoverLetterArtifact(
             schema_version=COVER_LETTER_SCHEMA_VERSION,
             prompt_version=COVER_LETTER_PROMPT_VERSION,
@@ -417,6 +440,10 @@ def generate_cover_letter(
     snapshot: Optional[DocumentSnapshot],
     manifest: Optional[PublicationManifest],
     client: AgentRouterClient,
+    *,
+    max_repair_attempts: int = 1,
 ) -> CoverLetterArtifact:
     '''Generate a validated cover letter from a local planning handoff.'''
-    return CoverLetterGenerator(client).generate(plan, catalog, snapshot, manifest)
+    return CoverLetterGenerator(
+        client, max_repair_attempts=max_repair_attempts
+    ).generate(plan, catalog, snapshot, manifest)
