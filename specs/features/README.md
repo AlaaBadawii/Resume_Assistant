@@ -25,12 +25,12 @@ application changes; PR #2 integrated that exact tree at 279a0aa. This supersede
 pending acceptance descriptions below for code present in that tree, while all
 findings and limitations remain open. Earlier scope exclusions are historical.
 Governance packages and application implementation are INTEGRATED; Finding 01
-is unresolved. No future correction is approved.
+is unresolved pending correction review. Baseline acceptance did not itself
+authorize a correction; the follow-up approval and current stage are below.
 
 Next: [compact-scoring-correction](compact-scoring-correction/spec.md), parent M1,
-follow-up to evidence-selection-remediation; AWAITING SPECIFICATION APPROVAL.
-Depends on accepted/integrated current baseline (satisfied). Approve scoring and
-policy identity before implementation. M2 regeneration remains a later separate
+follow-up to evidence-selection-remediation; IMPLEMENTED — AWAITING LOCAL REVIEW.
+Depends on accepted/integrated current baseline (satisfied). Scoring, policy identity and local-only reevaluations approved on 2026-12-10; review source and verification evidence before publication. M2 regeneration remains a later separate
 decision after scoring review.
 
 ## Active work and engineering records

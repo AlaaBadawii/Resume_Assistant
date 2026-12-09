@@ -14,7 +14,8 @@ from resume_assistant.publication import PublicationManifest
 
 PLAN_SCHEMA_VERSION = '2.0.0'
 PLANNER_VERSION = '2.0.0'
-COMPACT_PLANNER_VERSION = '2.1.0'
+HISTORICAL_COMPACT_PLANNER_VERSION = '2.1.0'
+COMPACT_PLANNER_VERSION = '2.1.1'
 OutputSectionId = Literal[
     'professional-summary', 'technical-skills', 'professional-experience',
     'projects', 'education', 'certifications', 'languages',
@@ -187,7 +188,7 @@ class ExtractionGenerationIdentity(StrictPlanModel):
 
 class PlanningMetadata(StrictPlanModel):
     schema_version: Literal['2.0.0'] = PLAN_SCHEMA_VERSION
-    planner_version: Literal['2.0.0', '2.1.0'] = PLANNER_VERSION
+    planner_version: Literal['2.0.0', '2.1.0', '2.1.1'] = PLANNER_VERSION
     source_candidate_evidence_schema_version: Literal['3.0.0']
     source_job_analysis_schema_version: Literal['2.0.0']
     source_job_match_schema_version: Literal['2.0.0']

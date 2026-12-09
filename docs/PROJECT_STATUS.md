@@ -1,5 +1,45 @@
 # PROJECT_STATUS.md — Resume_Assistant Development Handoff
 
+## Compact scoring correction — 2026-12-10
+
+**IMPLEMENTED — AWAITING LOCAL REVIEW.** Owner explicitly approved the complete
+compact-scoring-correction requirements, approach/tasks and validation plan,
+full priority-vector scoring, distinct 2.1.1 identity, and five local-only private
+reevaluations with isolated outputs/no transmission/no canonical regeneration.
+Branch `feature/compact-scoring-correction` starts at verified remote main
+`532023a228c0dd1622455c5f3c7b52547f2f63ec`; initial tree/index clean, no owner edits.
+
+Fresh explicit compact plans now use the retained-entry priority vector after
+the three coverage tiers. Saved 2.1.0 plans retain their old evaluator; 2.0.0 is
+unchanged. Metadata accepts all three under plan schema 2.0.0. Existing pipeline
+and CLI imports pick up the new default; equal-budget cache separation passes.
+Frozen synthetic baseline plans and an exhaustive independent rank oracle cover
+replay and the Finding 01 counterexample. No dependencies or search limits changed.
+
+[Executed per-criterion validation](../specs/features/compact-scoring-correction/validation.md):
+434 focused tests passed; full isolated suite 1,632 collected / 1,625 passed /
+7 private exclusions / 11 existing XML warnings / zero failed/skipped. Pip check
+and whitespace checks passed. All six tested files equal the isolated snapshot;
+tested-state digest is in validation, final complete review digest is supplied
+outside covered files in the conversation handoff.
+
+Five authorized private scenarios validated 15 plans locally. All existing private
+files remained byte-identical. Corrected selections equal 2.1.0 in each scenario;
+the multimodal coverage gain over 2.0.0 remains. No private information was sent
+externally, and canonical selectors were not regenerated. The 85-project bounded
+benchmark now has a one-skill optimum gap, within the approved seed-floor contract;
+bounded search has no global optimum guarantee. Human factual/document review,
+old-reader rejection, historical privacy and runtime skill integration limits remain.
+
+Changed source: section_plan and section_planner. Tests: compact coverage, cover
+letter, new compact-scoring-correction tests and frozen synthetic historical JSON.
+Records: feature requirements/spec/validation, planning guide, specs entry point,
+roadmap, feature index, open decisions and this ledger. No deleted files.
+All edits remain unstaged/uncommitted; publication, independent review, final
+acceptance, Finding 01 closure and integration remain pending. Earlier proposals
+and status statements below retain their historical scope.
+
+
 ## Full published-scope acceptance and integration — 2026-12-10
 
 The owner explicitly accepts **all current implementation and governance changes**
