@@ -28,6 +28,8 @@ For a named feature, add its stable identifier and the requested stage.
 An owner-selected sequence override permits investigation and specification.
 Resolve unmet dependencies before implementing dependent work.
 
+Implementation agents leave feature work unstaged and uncommitted, including specifications and corrections. Preserve and inventory unrelated owner changes. See [AGENTS.md](../AGENTS.md) for the review handoff.
+
 ## Dispatch
 
 | Repository evidence | Next action |
@@ -36,8 +38,8 @@ Resolve unmet dependencies before implementing dependent work.
 | Approved package, explicit implementation assignment | Implement approved scope on its branch |
 | Review finding | Reproduce, propose correction and obtain approval for material changes |
 | Missing validation | Complete authorized checks and record results |
-| Awaiting local review | Present exact commit, inventory and local diff commands |
-| READY FOR PUBLICATION | Await explicit $push invocation for that reviewed SHA |
+| Awaiting local review | Present branch, baseline, tested-state evidence, reviewed-scope digest, inventory and diff commands for tracked and new files |
+| READY FOR PUBLICATION | Owner invokes `$push` for reviewed unstaged changes, or `$push <sha>` for a reviewed existing checkpoint |
 | Published | Independent GitHub review, then final owner decision |
 | Accepted | Await separate merge authorization and verify integration |
 | Integrated and dependencies satisfied | Propose next feature, without implementing it |

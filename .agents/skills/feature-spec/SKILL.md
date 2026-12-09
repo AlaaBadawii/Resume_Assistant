@@ -43,9 +43,10 @@ approval or conflict. Follow this targeted workflow in a fresh conversation.
    Record AWAITING SPECIFICATION APPROVAL. Stop before application implementation.
    Documentation-only reconciliation does not authorize the proposed functionality.
 
-Do not publish, merge, rewrite history or perform destructive Git actions.
-Use meaningful local documentation commits only when authorized. Local review,
-explicit exact-SHA $push publication, independent review, final acceptance and
-separate merge authority remain subsequent gates. When an existing feature is
-awaiting review, present its outstanding gate and proposed follow-up instead of
-starting a second feature merely because documentation is easy to write.
+Leave documentation, implementation and corrections unstaged and uncommitted.
+Never stage, commit, push, invoke $push automatically or merge. For a completed
+implementation, hand off the branch, baseline, feature/owner inventories,
+tested-state evidence, exact review digest and complete diff instructions
+(including new files) under IMPLEMENTED — AWAITING LOCAL REVIEW. Only explicit
+owner invocation of $push authorizes staging, committing and publishing reviewed
+contents. Historical reviewed commits retain the explicit SHA mode.

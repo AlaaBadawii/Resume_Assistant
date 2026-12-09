@@ -1,5 +1,7 @@
 # PROJECT_STATUS.md — Resume_Assistant Development Handoff
 
+**2026-12-09 — Controlled commit and publication update — IMPLEMENTED — AWAITING LOCAL REVIEW.** The owner assigned the governance change. Implementation now stops with reviewed work pending in the working tree. Explicit `$push` handles staging, commits and publication. Previous checkpoint records below remain historical. [Scope and verification](../specs/features/review-before-commit/validation.md).
+
 **Vision-driven SDD — IMPLEMENTED — AWAITING LOCAL REVIEW.**
 Current lifecycle/navigation is authoritative in [feature index](../specs/features/README.md).
 Start fresh sessions at [specs/README.md](../specs/README.md).

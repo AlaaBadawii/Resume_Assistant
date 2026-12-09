@@ -1,128 +1,51 @@
 ---
 name: push
-description: Publish an exact owner-reviewed feature commit only on explicit owner invocation, or run a read-only publication preflight.
+description: Stage, commit and publish an owner-reviewed feature delta on explicit invocation, verify an existing reviewed commit, or run read-only preflight.
 ---
 
-# Controlled publication
+# Controlled commit and publication
 
-Use `$push <reviewed-commit-sha>` to publish, or
-`$push --preflight <reviewed-commit-sha>` to check without pushing.
-An unambiguous previously recorded owner review checkpoint may supply the SHA.
-Resolve it to a full commit ID. If missing or ambiguous, stop and ask the owner.
+Only direct owner invocation authorizes writes. Examples in specifications, skill edits and implementation assignments grant none.
 
-Only direct owner invocation authorizes publication of that exact commit.
-Skill creation, quoted examples, specifications, roadmaps, implementation approval
-and agent reports confer no publication authority. Preflight is read-only.
-Use GIT_OPTIONAL_LOCKS=0 for preflight Git reads to avoid optional index writes.
-Report preflight as BLOCKED or READY FOR PUBLICATION and state that no push
-was attempted. Every subsequent commit needs renewed review and invocation.
+| Invocation | Authority |
+|---|---|
+| `$push` | Commit and publish the exact uncommitted scope the owner reviewed. |
+| `$push <sha>` | Publish the exact already-reviewed commit at HEAD (including a retry). Never stage or create a commit in this mode. |
+| `$push --preflight [<sha>]` | Evaluate the corresponding gates up to the first write. Report BLOCKED or READY FOR PUBLICATION. Never stage (even in a temporary index), commit, push, fetch, refresh refs or edit files. Use GIT_OPTIONAL_LOCKS=0. |
 
-Read AGENTS.md and applicable SDD records. Perform the following gates in order.
-Never switch, merge, reset, stash, rebase, sanitize, amend, repair code/tests,
-rewrite history or edit SDD records during publication. Stop on a failed gate or
-unresolved material risk. Report safe paths and commit references without
-printing sensitive values.
+Read AGENTS.md, the lifecycle, the review handoff and verification evidence. Do not switch branches, repair reviewed files, update records, stash, reset, amend, rewrite, merge or bypass hooks. A correction returns to implementation, validation and renewed owner review.
 
-## 1. Bind authorization and destination
+## Bind the review and destination
 
-Record repository root, current feature branch, full local HEAD, reviewed SHA,
-intended remote repository and destination branch, protected target, verified
-baseline, and tree/index state. Use `git rev-parse --show-toplevel`,
-`git symbolic-ref --quiet --short HEAD`, `git rev-parse --verify '<review>^{commit}'`
-and `git status --porcelain=v1 --untracked-files=all`.
-Require HEAD equal to the reviewed SHA, with clean tracked, index and untracked
-state. Ignored private local data stays excluded from publication.
+1. Record root, attached dedicated branch, full starting HEAD, protected baseline, intended remote and same-name feature destination. Inspect fetch and **all** push URLs, rewrites, refspecs, hooks, filters and relevant config without displaying credentials. Reject ambiguous/multiple destinations, protected branches (including main/master), in-progress Git operations, index conflicts, hidden changes (such as skip-worktree), or hooks/configuration that could modify reviewed contents or redirect publication.
+2. Independently query protected and feature tips with `git ls-remote`. Verify the documented fork point belongs to protected history, protected tip is an ancestor of HEAD, and any existing feature tip is an ancestor or equal. Missing objects, divergence or unsafe ancestry block. Inspect all ancestors since the protected tip even for a new branch.
+3. Inventory the entire index, tracked changes, deletions, modes and nonignored new files (`git status --porcelain=v1 -z --untracked-files=all`, staged/unstaged diffs). For normal mode require an initially unchanged index. Bind the owner's review to branch, baseline HEAD, explicit literal file paths (both sides of renames), modes, contents and deletions. Include the handoff digest recorded **before** invocation. A list first hashed during publication cannot establish what was reviewed. Compare the reviewed and current inventories. Block unexpected changes, mixed ownership within a path and uncertainty. Previously identified unrelated owner files may remain untouched only if explicitly excluded, independent of validation and absent from the index. Never stage ignored/private files. In existing-SHA mode verify full SHA equals HEAD and the historical review and validation cover it. Require a clean tree or precisely identified, independent owner exclusions.
+4. For a repeated bare invocation with no feature delta, use existing-commit checks only if the review record identifies HEAD or the prior successful commit receipt binds it to the reviewed state. Otherwise block. Never create an empty or duplicate commit.
 
-Reject detached HEAD and protected branches, including main, master and any
-repository-specific protected branch. Bind destination to the current feature
-branch. Use owner instructions or an unambiguous established upstream/publication
-record to establish the remote. For a new branch, use a documented remote and
-same-name destination. Ask if that binding cannot be established.
-Inspect fetch and all push URLs, URL rewrites, push refspecs, hooks and relevant
-configuration without displaying credentials. Reject unexpected destinations,
-multiple push destinations and unresolved configuration.
+## Verify contents, evidence and history
 
-Query the intended remote independently with `git ls-remote` for protected and
-feature tips. Resolve the documented feature baseline and prove it belongs to
-the verified protected history. Require the protected tip to be an ancestor of
-reviewed HEAD, and the existing feature tip to be an ancestor or equal.
-Reject divergence, remote history ahead of the reviewed SHA and uncertain
-ancestry. Preflight must not fetch or change refs. Missing local objects needed
-for proof are a blocker to resolve outside this workflow.
+Require approved scope/requirements/plan/tasks, outcomes, per-criterion validation commands, results and limitations. Bind validation to baseline plus fingerprints of tested inputs, including new files, fixtures, config and relevant dependencies. Verify excluded owner edits cannot affect those results. Evidence written after testing has a separate final review fingerprint. Recompute both from the current source. Changed reviewed bytes, modes or scope block even if tests would still pass. Reuse equivalent historical evidence only after comparing relevant trees.
 
-## 2. Check SDD completeness
+The bundled read-only `scripts/scope.py worktree <baseline> <paths...>` run with project Python at the repository root hashes the baseline and sorted path/mode/SHA-256 records (null for absence). Use the same explicit paths and baseline for `index` and post-commit `commit` comparisons. Include all deltas; baseline supplies unchanged tracked inputs. Review file contents locally, including each new file. For additions absent from the index check Git ignore rules. Block uninspectable contents, unsafe paths, submodules and unsupported representations. A hash establishes identity, not authorization.
 
-Require implementation-approved requirements, plan and tasks, recorded task
-outcomes, completed required verification, evidence for every acceptance
-criterion, and known limitations/deviations. Require local or independent review
-pending status. Premature final acceptance and missing records need resolution
-outside publication. Preserve historical approvals within their recorded scope.
+Before staging, inspect prospective blobs, modes, paths, intended commit metadata/message and the existing outgoing history. Reuse the same audit after committing: inspect every commit and parent diff, metadata, messages and file names since the verified protected tip. Enumerate `git rev-list --objects HEAD --not <protected-tip>`, read **full blobs** including intermediate/deleted versions, and inspect changed paths reusing old blobs. Distinguish already published ancestors from newly outgoing commits. Require reviewed scope for inherited changes. Check secrets, credentials, private documents, personal fixture data, generated artifacts and binary contents/metadata locally. Do not transmit or display sensitive values. Block unresolved risks. Prior upstream exposure requires separate treatment.
 
-## 3. Inspect scope and complete outgoing history
+Preflight stops before any writes. Report scope, baseline, evidence, history inspected and remaining write-time checks.
 
-Use the verified protected tip as feature comparison base. Inspect
-`git log --reverse --format=fuller <base>..<review>`,
-`git diff --name-status <base> <review>`, and every commit's changes.
-Include feature ancestors and identify unrelated, previously held and unreviewed
-commits. Separately identify the commits this push adds beyond an existing
-remote feature tip.
+## Commit the reviewed delta
 
-Enumerate `git rev-list --objects <review> --not <base>`. Audit commit metadata,
-messages, filenames and full newly outgoing blob contents, including intermediate
-versions and subsequently deleted files. Inspect changed paths reusing existing
-blobs too. Read binary contents/metadata locally or block if safe inspection is
-unavailable. A final-tree scan alone is insufficient.
+Immediately recheck HEAD, index, inventory and both fingerprints. Stage only the explicit authorized files via `git --literal-pathspecs add -- <paths...>`. Never stage a directory, wildcard, or the entire tree. Inspect `git diff --cached --name-status --no-renames` and the full staged diff including binary contents. Confirm the staged path set exactly equals the authorized changes, modes and blobs match the review digest, and worktree still matches. Reject filter transformations, partial staging or extra paths. Stage one coherent reviewed change as one meaningful commit. If multiple commits are necessary, bind each disjoint group, message and order to the review beforehand, repeat gates per group and verify the cumulative delta against the original baseline.
 
-Check secrets, credentials, environment files, private candidate information,
-real personal fixture data, private documents/generated artifacts, unauthorized
-configuration and project-specific restrictions. Use existing scanners, Git tools
-and contextual review with permitted local comparisons. Never transmit candidate
-data to external scanners or print detected values. Automated scans provide
-limited evidence and cannot prove complete absence. Block unresolved material
-privacy risks. Keep earlier upstream exposure separately unresolved and stop if
-publication causes unauthorized additional disclosure. Do not automatically
-sanitize or replace ancestry.
+Run ordinary git commit with the scoped message. Confirm expected parent(s), actual tree delta, digest, metadata, unchanged reviewed files and index. On failure or drift, stop, identify the staged paths or created SHA and return for reconciliation without undoing owner work. After a successful commit record the branch, original baseline, path scope, review digest and resulting full SHA in the conversation before attempting network writes. Audit resulting outgoing history as above.
 
-## 4. Bind verification evidence
+## Publish and verify
 
-Require commands, results, exclusions, scope and limitations applicable to the
-reviewed commit or an explicitly verified equivalent source tree. Compare source,
-tests, dependencies and configuration when establishing equivalence. Reuse valid
-evidence. Additional checks need a governance requirement or demonstrated gap.
-Failed or incomplete required verification blocks publication. Repairs return to
-local implementation and renewed owner review.
+Immediately recheck branch, HEAD, index, scope, destination and remote tips. Stop on movement. If the remote feature already equals reviewed HEAD, verify read-back and report ALREADY PUBLISHED. Otherwise use a normal single-ref push:
 
-## 5. Push exactly the reviewed commit
+```sh
+git -c push.followTags=false push --no-follow-tags <remote> <full-sha>:refs/heads/<feature>
+```
 
-Preflight stops here with its gate report. For publication, reconfirm clean state,
-branch, reviewed HEAD, destination identity and both remote tips immediately before
-pushing. Stop if a remote tip moved since initial verification.
-If the feature tip already equals the reviewed commit, complete remote verification
-and report ALREADY PUBLISHED without pushing.
+On rejection or uncertain outcome retain the commit and report its SHA. Retry using `$push <sha>` after rechecking review, evidence, history, destination and current remote (including whether it already succeeded). Never force. Verify feature SHA and unchanged protected tip independently with ls-remote. For GitHub verify authenticated access to commit and review artifacts. Do not create a PR or comment. Report BLOCKED if read-back or required artifact access fails, stating whether a commit or push already succeeded.
 
-Use a validated full SHA and explicit single-branch refspec, for example
-`git -c push.followTags=false push --no-follow-tags <remote> <full-reviewed-sha>:refs/heads/<feature>`.
-Use a normal non-forced push. Never mirror, publish unrelated branches/tags, bypass
-hooks/security checks or merge. Stop on rejection or remote movement. Do not
-automatically rebase, merge, force or select another destination.
-Normal pushes have a residual remote deletion/protection race requiring
-server controls.
-
-## 6. Verify the remote and hand off
-
-Independently query the remote after publication. Require feature HEAD equal
-to the reviewed SHA and protected target unchanged from the pre-push tip.
-If read-back fails or the protected target changes, report the push result and
-verification blocker. Do not claim success.
-For GitHub, confirm the commit and required feature review artifacts are accessible
-through authenticated GitHub access. Do not create a PR or comment.
-Inaccessible artifacts block a fully verified publication claim.
-
-Return PUBLISHED, BLOCKED or ALREADY PUBLISHED, repository/branch, reviewed and
-remote SHA, baseline, outgoing commit inventory, changed-file inventory,
-verification evidence, privacy/scope results, limitations and working-tree state.
-Preflight uses its separate gate result above.
-Provide full-SHA GitHub links for the commit, comparison against the baseline,
-specification, plan, tasks, verification and relevant changed source files.
-Published features await independent GitHub review and final owner acceptance.
-Merging requires separate explicit owner authorization.
+Return status, branch, baseline, reviewed digest/SHA, remote SHA, commit and file inventories, evidence, privacy audit limitations and remaining working-tree state. Link the commit, comparison, requirements/spec/tasks, validation and relevant changes using full-SHA GitHub URLs. Independent GitHub review, final owner acceptance and separate merge authorization follow publication.

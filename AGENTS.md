@@ -121,7 +121,7 @@ tests passed.
 
 Use the [feature lifecycle](specs/engineering/lifecycle.md) for current states
 and transition authority. Preserve original status words in historical records.
-Only the owner grants implementation approval, exact-commit publication authority,
+Only the owner grants implementation approval, authority to commit and publish reviewed changes,
 final acceptance and merge authorization.
 
 Only an explicit human approval can change a mission to `APPROVED`.
@@ -153,15 +153,22 @@ document the sequence override.
 8. Run relevant verification within the authorized data and network boundaries.
 9. Present evidence against each criterion, with commands, results, limitations,
    and deviations. Distinguish software checks from judgments of output quality.
-10. Stop at `IMPLEMENTED — AWAITING LOCAL REVIEW`. Provide the candidate commit,
-    complete changed-file inventory and commands for inspecting the local diff.
-    The owner reviews the actual code locally.
-11. Implement owner-requested corrections locally, verify them, and return the new
-    candidate commit for another local review.
-12. Publish only through explicit owner invocation of the repository
-    [push skill](.agents/skills/push/SKILL.md), bound to the exact reviewed commit.
-    Implementation approval does not grant publication approval. Any change to
-    the reviewed commit requires renewed review before publication.
+10. Stop at `IMPLEMENTED — AWAITING LOCAL REVIEW` with all feature changes
+    unstaged and uncommitted. Supply branch, full baseline HEAD, changed paths
+    (including new/deleted files), pre-existing owner changes, tested inputs,
+    validation evidence and a final review fingerprint for the exact feature scope.
+    Record the final digest outside the files it covers (e.g. in the handoff).
+    Review tracked changes with `git diff HEAD`, inspect the index with
+    `git diff --cached`, and list new paths with
+    `git ls-files --others --exclude-standard`. Inspect each new text file with
+    `git diff --no-index -- /dev/null <file>` (exit 1 means differences);
+    inspect new binary contents locally with an appropriate viewer.
+11. Address owner-requested corrections, validate the revised source state and
+    return the updated unstaged diff and fingerprint for renewed review.
+12. Only the owner explicitly invoking the [push skill](.agents/skills/push/SKILL.md)
+    authorizes staging, committing and publishing the reviewed delta. Standard
+    invocation is `$push`. The skill also supports read-only preflight and
+    explicit publication of an already-reviewed existing SHA.
 13. Published features enter `PUBLISHED — AWAITING INDEPENDENT REVIEW`. Obtain independent
     GitHub review of the published changes, supply commit-pinned review links,
     and obtain explicit final owner acceptance before marking `APPROVED`.
@@ -181,12 +188,13 @@ owner can decide it without reopening routine tasks.
 - Merging into main, force-pushing, rewriting history, and deleting branches each require explicit owner authorization. Obtain owner acceptance before merging.
 - Never commit `.env`, private data, or generated candidate documents.
 - Never run destructive Git commands without explicit authorization.
-- For every feature, use a dedicated branch and retain the specification, plan, tasks, and verification record under specs/features/. Checkpoint existing authorized documentation separately from implementation.
-- Implementation agents may create dedicated feature branches and meaningful local
-  commits within approved scope. They stop after verification for local review.
-- Only an explicit owner invocation of the repository push skill authorizes
-  publication of the exact reviewed commit. Feature specifications, implementation
-  prompts, roadmaps and agent reports confer no publication authority.
+- Implementation agents may create dedicated feature branches, prepare specifications,
+  implement approved requirements, validate, update records and address corrections.
+  Keep the specification, tasks and verification under specs/features/. Inventory
+  owner changes before work. Preserve them and disclose any overlap.
+- Implementation agents must never stage, commit, push, automatically invoke the
+  push skill or merge. Only the explicitly invoked push skill stages and commits
+  reviewed feature files. Preserve existing checkpoints and earlier approvals.
 
 ### Publication and independent review
 
@@ -198,7 +206,7 @@ verified remote baseline. Resolve material findings before publication. Reuse
 valid verification evidence bound to the reviewed commit or an explicitly
 verified equivalent source tree.
 
-Publish only the verified feature commit to its authorized branch. Verify remote
+After verifying the staged and committed contents match the reviewed working-tree scope, publish only the verified feature commit to its authorized branch. Verify remote
 read-back and supply commit-pinned GitHub links for review. Independent review
 precedes final owner acceptance. Merge authorization is separate. Preserve local
 checkpoints and historical approvals. Current workflow rules supersede earlier

@@ -17,7 +17,7 @@ feature states and gates. [Vision](constitution/vision.md) defines the horizons.
 
 ## Current position and order
 
-Complete M0 local review first. For application work, reconcile Finding 01 in the
+Complete M0 local review first, including the [review-before-commit governance update](features/review-before-commit/spec.md). For application work, reconcile Finding 01 in the
 existing evidence-selection feature. Its proposed full-priority correction and
 policy discriminator require owner approval. Preserve published 2.1.0 replay.
 Next obtain independent review/final acceptance and separate integration authority.

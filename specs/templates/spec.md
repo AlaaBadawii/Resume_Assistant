@@ -16,5 +16,5 @@ risks and trade-offs. Distinguish proposals from owner-approved decisions.
 ## Ordered tasks and progress
 
 Give executable ordered tasks mapped to requirement and validation IDs.
-Record actual task outcomes/checkpoints as work proceeds.
+Record task outcomes, starting branch and baseline HEAD. Keep changes unstaged and uncommitted through local owner review.
 List open owner decisions and implementation approval scope.

@@ -1,6 +1,6 @@
 interface:
   display_name: "Push"
-  short_description: "Publish an explicitly reviewed feature commit"
-  default_prompt: "Use $push <reviewed-commit-sha> to check and publish the reviewed feature commit."
+  short_description: "Commit and publish owner-reviewed feature changes"
+  default_prompt: "Use $push to commit and publish the changes I reviewed."
 policy:
   allow_implicit_invocation: false

@@ -7,9 +7,9 @@
 | AWAITING SPECIFICATION APPROVAL | Three primary documents have requirements, approach/tasks and planned validation. Owner decides material questions and approval. |
 | APPROVED FOR IMPLEMENTATION | Owner explicitly approves requirements, approach and tasks. Implementation assignment may proceed. |
 | IN IMPLEMENTATION | Agent executes the approved scope and records progress. |
-| IMPLEMENTED — AWAITING LOCAL REVIEW | Required checks completed with evidence. Agent supplies exact local commit, inventory and diff commands. Owner reviews code. |
+| IMPLEMENTED — AWAITING LOCAL REVIEW | Required checks completed with evidence. Agent leaves feature changes unstaged and uncommitted. Supply branch, baseline, feature and owner inventories, tested-state evidence, review fingerprint and complete diff commands including new files. |
 | CHANGES REQUESTED | Owner or independent review identifies corrections. Routine authorized corrections proceed locally. Material contract changes need owner approval first. |
-| READY FOR PUBLICATION | Owner local review identifies exact acceptable candidate. Publication still requires explicit $push invocation for that SHA. |
+| READY FOR PUBLICATION | Owner reviewed the identified working-tree contents. Explicit `$push` authorizes scoped staging, commit and publication. Historical reviewed SHAs and retries use `$push <sha>`. |
 | PUBLISHED — AWAITING INDEPENDENT REVIEW | Push skill confirms remote and artifact access. Independent reviewer evaluates pinned changes. |
 | AWAITING FINAL ACCEPTANCE | Independent results recorded, material findings resolved. Owner decides acceptance. |
 | ACCEPTED | Explicit final owner acceptance recorded for exact scope. Separate merge authorization still required. |
@@ -17,7 +17,7 @@
 | BLOCKED | Specific prerequisite or external decision prevents useful authorized progress. Record reason and resumption condition. |
 
 Agents update progress and evidence. Only the owner grants specification/
-implementation approval, exact-commit publication authorization, final acceptance
+implementation approval, authority to commit and publish reviewed contents, final acceptance
 and merge authorization. Independent review is evidence for the owner decision.
 
 Historical NOT STARTED maps to PLANNED. Historical IN PROGRESS needs stage-specific

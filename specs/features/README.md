@@ -22,6 +22,7 @@ does not grant implementation or acceptance approval.
 
 | Feature | Parent | Current stage and blocker | Next action |
 |---|---|---|---|
+| [review-before-commit](review-before-commit/spec.md) | M0 | IMPLEMENTED — AWAITING LOCAL REVIEW | Review uncommitted governance changes and synthetic validation |
 | [vision-driven-sdd](vision-driven-sdd/spec.md) | M0 | IMPLEMENTED — AWAITING LOCAL REVIEW | Owner reviews this documentation checkpoint |
 | [controlled-git-publication](controlled-git-publication/verification.md) | M0 | IMPLEMENTED — AWAITING LOCAL REVIEW at 3f64be7 | Review inherited push skill, then exact-SHA publication only by invocation |
 | [baseline-and-master-validation](baseline-and-master-validation/verification.md) | M1/M2 engineering | Baseline approved W/NBO, current source partially accepted | Preserve evidence, obtain remaining source/planner and regeneration decisions |
