@@ -1,5 +1,7 @@
 # Compact selection validation entry
 
+Current status: INTEGRATED at 279a0aa following full owner acceptance of 52f361c on 2026-12-10, with Finding 01 explicitly unresolved. Correction is a separate [proposed package](../compact-scoring-correction/spec.md), awaiting approval. Earlier status/acceptance wording below is historical and superseded only within the accepted published scope.
+
 Current stage CHANGES REQUESTED. [verification.md](verification.md) owns actual
 historical commands, counts, private scenario aggregates and independent findings.
 [Original AC matrix](spec.md) remains unchanged.

@@ -1,5 +1,7 @@
 # Compact project selection
 
+Current status: INTEGRATED at 279a0aa following full owner acceptance of 52f361c on 2026-12-10, with Finding 01 explicitly unresolved. Correction is a separate [proposed package](../compact-scoring-correction/spec.md), awaiting approval. Earlier status/acceptance wording below is historical and superseded only within the accepted published scope.
+
 **CHANGES REQUESTED. Original requirements and implementation authorization remain approved. Independent review identified a scoring conformance difference. Final acceptance awaits the owner correction/version decision and subsequent review.**
 
 ## Problem and value
