@@ -47,3 +47,11 @@ Implementation agents leave feature work unstaged and uncommitted, including spe
 The next application action is the scoring/policy decision in
 [evidence-selection-remediation](features/evidence-selection-remediation/spec.md).
 The governance foundation, feature-spec and controlled publication skills, and review-before-commit workflow are ACCEPTED as published at a3c1d9a on 2026-12-10; separate merge authorization and verified integration remain pending. See the [exact acceptance scope](../docs/PROJECT_STATUS.md#governance-acceptance-2026-12-10). Synthetic Git exercises do not constitute complete Codex runtime skill integration testing. Application remediation remains CHANGES REQUESTED, with scoring and policy decisions pending.
+
+## Latest owner decision
+
+Full implementation/governance scope at 52f361c is accepted and integrated via
+PR #2 at 279a0aa. Earlier pending-acceptance descriptions are historical for that
+exact scope. Finding 01 remains open. The next package is
+[compact-scoring-correction](features/compact-scoring-correction/spec.md),
+AWAITING SPECIFICATION APPROVAL; no correction implementation is authorized.

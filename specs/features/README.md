@@ -18,16 +18,33 @@ does not grant implementation or acceptance approval.
 | [document-export](document-export/spec.md) | M3 | Template missions 1–1.2, Phase 4 core, Phase 4.4 and follow-up R | ACCEPTED core. IMPLEMENTED — AWAITING REVIEW (legacy stage) for compact fitting, cold export and naming. | Existing runtime and preceding artifact stages |
 | [local-workflow](local-workflow/spec.md) | M3 | Phase 5/5.1, follow-ups R,T, Phase 6 UI | IMPLEMENTED — AWAITING REVIEW (legacy stage). Workflow and independent review scope still need confirmation from their cited records. | Existing runtime and preceding artifact stages |
 
+## Current acceptance and integration
+
+The owner accepted all implementation present at 52f361c, including inherited
+application changes; PR #2 integrated that exact tree at 279a0aa. This supersedes
+pending acceptance descriptions below for code present in that tree, while all
+findings and limitations remain open. Earlier scope exclusions are historical.
+Governance packages and application implementation are INTEGRATED; Finding 01
+is unresolved. No future correction is approved.
+
+Next: [compact-scoring-correction](compact-scoring-correction/spec.md), parent M1,
+follow-up to evidence-selection-remediation; AWAITING SPECIFICATION APPROVAL.
+Depends on accepted/integrated current baseline (satisfied). Approve scoring and
+policy identity before implementation. M2 regeneration remains a later separate
+decision after scoring review.
+
 ## Active work and engineering records
 
 | Feature | Parent | Current stage and blocker | Next action |
 |---|---|---|---|
-| [review-before-commit](review-before-commit/spec.md) | M0 | ACCEPTED at published a3c1d9a, 2026-12-10; not integrated | Separate owner merge authorization and verified integration |
-| [vision-driven-sdd](vision-driven-sdd/spec.md) | M0 | ACCEPTED as published at a3c1d9a, including feature-spec skill | Separate owner merge authorization and verified integration |
-| [controlled-git-publication](controlled-git-publication/verification.md) | M0 | ACCEPTED as updated at published a3c1d9a; 3f64be7 is the historical checkpoint | Preserve runtime-testing observation; separate merge authorization and integration |
+| [review-before-commit](review-before-commit/spec.md) | M0 | INTEGRATED at 279a0aa; full-scope acceptance at 52f361c | Preserve runtime-testing observation |
+| [vision-driven-sdd](vision-driven-sdd/spec.md) | M0 | INTEGRATED at 279a0aa, including feature-spec skill | Use the specification workflow |
+| [controlled-git-publication](controlled-git-publication/verification.md) | M0 | INTEGRATED at 279a0aa; 3f64be7 is historical | Preserve runtime-testing observation |
 | [baseline-and-master-validation](baseline-and-master-validation/verification.md) | M1/M2 engineering | Baseline approved W/NBO, current source partially accepted | Preserve evidence, obtain remaining source/planner and regeneration decisions |
-| [evidence-selection-remediation](evidence-selection-remediation/spec.md) | M1 | CHANGES REQUESTED after published independent review | Approve scoring interpretation and corrected policy identity |
+| [evidence-selection-remediation](evidence-selection-remediation/spec.md) | M1 | INTEGRATED at 279a0aa with Finding 01 open | Review separate compact-scoring-correction package |
 | [historical privacy](../engineering/open-decisions.md) | M1 engineering | BLOCKED on owner cleanup/containment decision | Scope historical exposure treatment separately |
+
+### Earlier acceptance boundary (superseded by full-scope decision)
 
 The [2026-12-10 acceptance](../../docs/PROJECT_STATUS.md#governance-acceptance-2026-12-10) covers only the named governance deliverables at a3c1d9a. Independent review returned APPROVE WITH NON-BLOCKING OBSERVATIONS, as reported by the owner. Synthetic Git exercises do not constitute complete Codex runtime skill integration testing. Inherited application code and remediation/correction acceptance are excluded. M0 integration remains pending.
 

@@ -1,5 +1,42 @@
 # PROJECT_STATUS.md — Resume_Assistant Development Handoff
 
+## Full published-scope acceptance and integration — 2026-12-10
+
+The owner explicitly accepts **all current implementation and governance changes**
+as published at `52f361cadcd89404de226e22a7b32b43817ca552`, including inherited
+application changes, and reports independent governance reconciliation review
+complete. This supersedes the earlier exclusions and pending acceptance gates
+for implementation present in that exact tree. It grants no approval to future
+corrections or unimplemented proposals. All known findings, limitations and
+outstanding decisions remain recorded; **Finding 01 is unresolved**.
+
+The owner separately authorized safe integration. [PR #2](https://github.com/AlaaBadawii/Resume_Assistant/pull/2)
+merged accepted head into verified remote main `213416eade621e9dbef2f9954c2a1974514a9a6d`,
+producing `279a0aae8215bad1468bcd52b7618fc70961ad3d`. Fetch to distinct local integration branch and isolated
+checkout confirmed those exact two parents and full tree equality with 52f361c.
+Unsafe local main remains c26b020; unsafe c26b020/8671b71 are not ancestors.
+The outgoing audit read 136 full text blobs and all parent diffs; no configured
+credential/signature matches. Reused the prior private-reference audit for
+unchanged published ancestry. Historical upstream exposure remains unresolved;
+pattern scans do not prove absence of all private content.
+Source/tests/pyproject trees equal af8d55c, whose recorded gate passed 1,619
+synthetic tests with seven private exclusions and eleven existing XML warnings.
+No application suite or private/provider run was repeated for this integration.
+
+Using feature-spec after verified integration, prepared
+[compact-scoring-correction](../specs/features/compact-scoring-correction/spec.md)
+as AWAITING SPECIFICATION APPROVAL on `feature/compact-scoring-correction-spec`
+from the merged baseline. Decisions: full priority vectors, distinct proposed
+2.1.1 policy with historical replay, complete correction-package approval and
+confirmed local data scope for private reevaluation. No application implementation.
+All new records/spec edits remain unstaged/uncommitted pending owner review and
+explicit $push. Initial tree/index clean; no pre-existing owner changes.
+The original remediation plan/tasks/verification and historical decisions remain
+intact. Synthetic Git exercises still do not establish complete Codex runtime
+skill integration testing. Accepted implementation does not establish product
+readiness or resolve historical privacy, regeneration, scoring or future scope.
+
+
 <a id="governance-acceptance-2026-12-10"></a>
 
 ## Governance acceptance — 2026-12-10
