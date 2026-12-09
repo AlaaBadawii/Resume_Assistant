@@ -1,6 +1,8 @@
 # Controlled commit and publication verification
 
-IMPLEMENTED — AWAITING LOCAL REVIEW, 2026-12-09. Branch `governance/review-before-commit`, baseline `431f5e51f1d69b29dbcd636e7bfc7175e69ba6b1`. The initial index and working tree were clean. All paths below belong to this governance update.
+Current status ACCEPTED at published a3c1d9a, 2026-12-10; see the dated acceptance evidence below.
+
+Original implementation checkpoint: IMPLEMENTED — AWAITING LOCAL REVIEW, 2026-12-09. Branch `governance/review-before-commit`, baseline `431f5e51f1d69b29dbcd636e7bfc7175e69ba6b1`. The initial index and working tree were clean. All paths below belong to this governance update.
 
 ## Evidence
 
@@ -57,3 +59,39 @@ git ls-files -mo --exclude-standard -z |
 ```
 
 Review also covers the intended outgoing ancestry before publication. Historical checkpoints, privacy decisions and outstanding application reviews retain their own scope. Owner invocation examples are `$push --preflight`, `$push`, and `$push <reviewed-commit-sha>` for a historical checkpoint or retry.
+
+<a id="publication-review-and-owner-acceptance-2026-12-10"></a>
+
+## Publication, review and owner acceptance — 2026-12-10
+
+Current status: ACCEPTED for this governance deliverable as published at
+[`a3c1d9a7a698e82fbadb8b8b125361ed51ecc454`](https://github.com/AlaaBadawii/Resume_Assistant/commit/a3c1d9a7a698e82fbadb8b8b125361ed51ecc454). The owner's explicit acceptance covers the vision-driven SDD
+foundation, feature-spec skill, controlled publication skill and review-before-commit
+workflow in their published state. It excludes inherited evidence-selection
+remediation, its pending scoring correction, and other pending application work.
+The [central acceptance record](../../../docs/PROJECT_STATUS.md#governance-acceptance-2026-12-10)
+defines scope and evidence attribution. Separate merge authorization and verified
+integration remain pending.
+
+The owner reports the independent GitHub review result as **APPROVE WITH
+NON-BLOCKING OBSERVATIONS**. No review permalink was supplied. Read-only GitHub
+queries confirmed the commit is accessible and the remote governance branch tip
+matches it. Remote main remains `213416eade621e9dbef2f9954c2a1974514a9a6d`;
+local ancestry inspection confirms this governance commit is not integrated there.
+The commit-comment endpoint returned no comments and a PR search by SHA returned
+no matches; the review outcome is attributed to the owner, not independently
+retrieved review text. Direct shell `git ls-remote` failed DNS resolution; the
+connected GitHub tools supplied the remote evidence without changing local refs.
+
+**Retained non-blocking observation:** synthetic Git exercises do not constitute
+complete Codex runtime skill integration testing. The historical exercises used
+real Git with disposable repositories and modeled invocation/privacy decisions.
+They do not establish complete runtime discovery, invocation-policy enforcement,
+agent execution or GitHub publication integration. Acceptance does not upgrade
+those checks into runtime evidence or claim the observation is resolved.
+
+Historical validation retains its original checkpoint, commands,
+counts and limitations. No application regression, private-source read or live
+provider request was performed for this documentation reconciliation. No project
+staging, commit, push or merge was performed. These acceptance-record edits remain
+unstaged and uncommitted for local owner review.

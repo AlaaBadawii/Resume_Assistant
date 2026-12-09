@@ -1,7 +1,9 @@
 # Vision-driven SDD foundation
 
 Feature vision-driven-sdd, parent M0.
-Status IMPLEMENTED — AWAITING LOCAL REVIEW.
+Status ACCEPTED as published at a3c1d9a, 2026-12-10, including the feature-spec skill. Separate merge authorization and verified integration remain pending. See [acceptance evidence](validation.md#publication-review-and-owner-acceptance-2026-12-10).
+
+The implementation account below preserves the original local-review checkpoint; its then-pending governance gates are superseded by the dated acceptance evidence.
 
 The owner needs a fresh conversation to identify the correct next action without
 repeating project history. This mission establishes durable direction, requirements,

@@ -22,14 +22,16 @@ does not grant implementation or acceptance approval.
 
 | Feature | Parent | Current stage and blocker | Next action |
 |---|---|---|---|
-| [review-before-commit](review-before-commit/spec.md) | M0 | IMPLEMENTED — AWAITING LOCAL REVIEW | Review uncommitted governance changes and synthetic validation |
-| [vision-driven-sdd](vision-driven-sdd/spec.md) | M0 | IMPLEMENTED — AWAITING LOCAL REVIEW | Owner reviews this documentation checkpoint |
-| [controlled-git-publication](controlled-git-publication/verification.md) | M0 | IMPLEMENTED — AWAITING LOCAL REVIEW at 3f64be7 | Review inherited push skill, then exact-SHA publication only by invocation |
+| [review-before-commit](review-before-commit/spec.md) | M0 | ACCEPTED at published a3c1d9a, 2026-12-10; not integrated | Separate owner merge authorization and verified integration |
+| [vision-driven-sdd](vision-driven-sdd/spec.md) | M0 | ACCEPTED as published at a3c1d9a, including feature-spec skill | Separate owner merge authorization and verified integration |
+| [controlled-git-publication](controlled-git-publication/verification.md) | M0 | ACCEPTED as updated at published a3c1d9a; 3f64be7 is the historical checkpoint | Preserve runtime-testing observation; separate merge authorization and integration |
 | [baseline-and-master-validation](baseline-and-master-validation/verification.md) | M1/M2 engineering | Baseline approved W/NBO, current source partially accepted | Preserve evidence, obtain remaining source/planner and regeneration decisions |
 | [evidence-selection-remediation](evidence-selection-remediation/spec.md) | M1 | CHANGES REQUESTED after published independent review | Approve scoring interpretation and corrected policy identity |
 | [historical privacy](../engineering/open-decisions.md) | M1 engineering | BLOCKED on owner cleanup/containment decision | Scope historical exposure treatment separately |
 
-The next application feature remains the existing remediation. Its new three-file
+The [2026-12-10 acceptance](../../docs/PROJECT_STATUS.md#governance-acceptance-2026-12-10) covers only the named governance deliverables at a3c1d9a. Independent review returned APPROVE WITH NON-BLOCKING OBSERVATIONS, as reported by the owner. Synthetic Git exercises do not constitute complete Codex runtime skill integration testing. Inherited application code and remediation/correction acceptance are excluded. M0 integration remains pending.
+
+The next application feature remains the existing remediation; its actionable step is the owner scoring/policy decision, not implementation. Its new three-file
 entry package links the original approved plan/tasks and preserves them intact.
 
 ## Proposed later slices

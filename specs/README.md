@@ -46,4 +46,4 @@ Implementation agents leave feature work unstaged and uncommitted, including spe
 
 The next application action is the scoring/policy decision in
 [evidence-selection-remediation](features/evidence-selection-remediation/spec.md).
-The current documentation mission and the inherited push skill need local review.
+The governance foundation, feature-spec and controlled publication skills, and review-before-commit workflow are ACCEPTED as published at a3c1d9a on 2026-12-10; separate merge authorization and verified integration remain pending. See the [exact acceptance scope](../docs/PROJECT_STATUS.md#governance-acceptance-2026-12-10). Synthetic Git exercises do not constitute complete Codex runtime skill integration testing. Application remediation remains CHANGES REQUESTED, with scoring and policy decisions pending.

@@ -1,5 +1,104 @@
 # PROJECT_STATUS.md — Resume_Assistant Development Handoff
 
+<a id="governance-acceptance-2026-12-10"></a>
+
+## Governance acceptance — 2026-12-10
+
+**ACCEPTED — published, awaiting separate merge authorization and verified integration.**
+The owner explicitly accepts the following deliverables in their exact state at
+[`a3c1d9a7a698e82fbadb8b8b125361ed51ecc454`](https://github.com/AlaaBadawii/Resume_Assistant/commit/a3c1d9a7a698e82fbadb8b8b125361ed51ecc454) on
+`governance/review-before-commit`:
+
+- Vision-driven SDD foundation: product vision, constitution/architecture and
+  roadmap navigation, feature index, lifecycle/templates and retrospective
+  contract packages, within their documentary scope.
+- Repository feature-spec skill and its specification/decomposition workflow.
+- Controlled publication skill, including its original 3f64be7 checkpoint as
+  updated by the accepted review-before-commit changes.
+- Review-before-commit workflow: unstaged/uncommitted local handoff; explicit
+  owner `$push` authority for reviewed scoped staging, commit and publication;
+  read-only preflight, fingerprint helper, existing-SHA/retry handling; independent
+  review, final owner acceptance and separate merge gate.
+
+The governing publication consists of controlled-publication checkpoint
+`3f64be775949e6c35cb4ebc7a2ca7bc08885fcbf`, foundation checkpoint
+`431f5e51f1d69b29dbcd636e7bfc7175e69ba6b1`, and review-before-commit checkpoint
+`a3c1d9a7a698e82fbadb8b8b125361ed51ecc454`. This acceptance covers those governance
+deliverables as combined at the final published commit, not all inherited ancestry.
+Retrospective documentation acceptance does not grant acceptance to the
+application implementations it describes.
+
+**Independent review:** the owner reports **APPROVE WITH NON-BLOCKING
+OBSERVATIONS** for this publication. No review permalink was supplied or found
+in the commit comments / SHA PR search. Attribute the outcome to the owner's
+report; the commit link identifies the reviewed source, not a retrieved review.
+
+**Preserved non-blocking observation:** synthetic Git exercises do not constitute
+complete Codex runtime skill integration testing. Metadata checks and local Git
+fixtures retain their recorded value and limits. Complete runtime discovery,
+invocation-policy enforcement and end-to-end skill execution remain unestablished;
+acceptance neither resolves this observation nor turns synthetic evidence into
+complete runtime testing.
+
+**Explicit exclusions:** evidence-selection remediation remains CHANGES REQUESTED.
+Its original requirements/implementation approval is historical and scoped;
+final acceptance is not granted. Finding 01 and its proposed full-priority-vector
+correction / corrected policy identity remain pending owner decisions and have
+no implementation authorization from this acceptance. Historical privacy
+containment/cleanup, canonical processed regeneration, pending application
+follow-ups, private provider trials and broader product readiness retain their
+separate gates. No merge, staging, commit or publication of this reconciliation
+is authorized.
+
+**Publication verification on 2026-12-10:** connected GitHub `fetch_commit`
+confirmed the exact full SHA is accessible; read-only `fetch` of the branch
+collection confirmed the governance tip is that SHA and main is
+`213416eade621e9dbef2f9954c2a1974514a9a6d`. Local
+`git merge-base --is-ancestor a3c1d9a7a698e82fbadb8b8b125361ed51ecc454 213416eade621e9dbef2f9954c2a1974514a9a6d`
+returned 1: the governance commit is not integrated. No local refs were updated.
+Shell `git ls-remote` failed DNS resolution; connected GitHub reads provided the
+remote evidence. Commit comments were empty; PR search by SHA found no matches.
+This records current publication identity and acceptance, without claiming a new
+complete outgoing-history audit or independent reproduction of the review.
+
+**Next actionable application feature:** `evidence-selection-remediation` (M1),
+with the immediate action limited to owner decision on Finding 01 and the
+correction package. Decide whether the fourth tier compares the full ascending
+sorted existing entry-priority vectors after the three coverage tiers, using
+retained entries after the final cap; decide a distinct corrected policy identity
+(provisionally `2.1.1`) while preserving `2.0.0` / published `2.1.0` replay and
+requested-policy cache separation. Then explicitly approve the correction's
+requirements, scope, approach and tasks before implementation. The current source
+still counts other-hit groups at tier four and accepts only `2.0.0` / `2.1.0`.
+M0 governance integration still requires separate owner merge authorization and
+verification; this identification does not bypass that gate or authorize code.
+
+**Reconciliation handoff — IMPLEMENTED — AWAITING LOCAL REVIEW:** documentation-only edits on
+`governance/review-before-commit`, baseline HEAD `a3c1d9a7a698e82fbadb8b8b125361ed51ecc454`.
+Initial working tree/index were clean; there are no pre-existing owner changes.
+Updated this ledger, specs entry point, roadmap, feature index, both governance
+spec entry points and the three governance validation records. Historical reports
+below retain original status words; current navigation and dated acceptance
+supersede their then-pending governance gates. Validation is limited to local
+Markdown links, scope/status consistency, whitespace, unchanged application/skill
+files, index/new-path inspection and the publication checks above. No application
+suite was rerun. Checks: `.venv/bin/python /tmp/verify_governance_records.py`
+(local link/acceptance-anchor and scope assertions), `git diff --check`,
+`git diff HEAD`, `git diff --cached`, and
+`git ls-files --others --exclude-standard`. The temporary checker is a local
+verification aid, not a delivered application or runtime integration test.
+Result: PASS for nine changed Markdown files, 45 local links and new acceptance
+anchors, current status/exclusion assertions, unchanged application/skill paths,
+empty index, no new paths and whitespace. The initial checker incorrectly
+required the observation text in spec entry points that link their validation;
+its assertion was corrected to check the records that carry the observation,
+then the full documentation check passed.
+Final exact-scope fingerprint belongs in the conversation handoff,
+outside the files it covers. Stop with all edits unstaged and uncommitted for
+owner review.
+
+## Historical checkpoint reports
+
 **2026-12-09 — Controlled commit and publication update — IMPLEMENTED — AWAITING LOCAL REVIEW.** The owner assigned the governance change. Implementation now stops with reviewed work pending in the working tree. Explicit `$push` handles staging, commits and publication. Previous checkpoint records below remain historical. [Scope and verification](../specs/features/review-before-commit/validation.md).
 
 **Vision-driven SDD — IMPLEMENTED — AWAITING LOCAL REVIEW.**
