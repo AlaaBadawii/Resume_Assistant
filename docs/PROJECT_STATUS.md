@@ -1,4 +1,176 @@
+## a10 · phase-a-readiness-review · LOCAL TECHNICALLY VERIFIED
+
+See specs/features/phase-a-readiness-review/validation.md. Next owner review and restricted B1 decision.
+
+## a9 · synthetic-document-usability · LOCAL TECHNICALLY VERIFIED
+
+See specs/features/synthetic-document-usability/validation.md. Next A10.
+
+## a8 · synthetic-workflow-validation · LOCAL TECHNICALLY VERIFIED
+
+See specs/features/synthetic-workflow-validation/validation.md. Next A9.
+
+## a7 · export-validity-validation · LOCAL TECHNICALLY VERIFIED
+
+See specs/features/export-validity-validation/validation.md. Next A8.
+
+## a6 · review-status-disclosure · LOCAL TECHNICALLY VERIFIED
+
+See specs/features/review-status-disclosure/validation.md. Next A7.
+
+## a5 · generation-reliability-review · LOCAL TECHNICALLY VERIFIED
+
+See specs/features/generation-reliability-review/validation.md. Next A6.
+
+## a4 · workflow-run-isolation · LOCAL TECHNICALLY VERIFIED
+
+See specs/features/workflow-run-isolation/validation.md. Next A5.
+
+## a3 · publication-integrity-validation · LOCAL TECHNICALLY VERIFIED
+
+See specs/features/publication-integrity-validation/validation.md. Next A4.
+
+## a2 · publication-boundary-hardening · LOCAL TECHNICALLY VERIFIED
+
+See specs/features/publication-boundary-hardening/validation.md. Next A3.
+
+## Current authority · December 16 Phase A continuation
+
+Compact scoring 2.1.1 was accepted and integrated via PR #4. The owner
+authorized charter v1 through A10, F01–07, sequential local checkpoints,
+bounded independent review and synthetic Phase B preparation. No private
+execution, live services, publication or final acceptance. Earlier narrower
+authorizations and stopping points below are historical. F03/F04 passed
+independent review. AC5e corrects the F05 deletion gap. Stage one review
+completed. A0 and A1 are locally technically verified. See the latest local entry above.
+
+## F05 · portable checkpoint recovery · 2026-12-16
+
+Implemented for local review on the unchanged mission branch. Use the
+[operator guide](../tools/recovery/README.md) and [A0 validation](../specs/features/mission-checkpoint-setup/validation.md).
+The external mission root holds f05-allow.json, f05-pins.json and
+f05-review.json. Retain the trusted tip separately. Historical v2 tools
+remain evidence. Independent F03–F05 review is pending. Stop after F05.
+
+## A0 recovery correction after PR #4 · 2026-12-16
+
+The owner accepted Compact Scoring Correction 2.1.1 at af30936. GitHub
+confirmed integration at 82b27c1d2a9f227d64e86b892347c8490ce40214 with
+zero file differences. The mission retains its equivalent af30936 baseline.
+F03 and F04 only are implemented for local review. See the [A0 evidence](../specs/features/mission-checkpoint-setup/validation.md)
+and [recovery procedure](../specs/features/mission-checkpoint-setup/spec.md).
+Use the private mission root's recovery-v2 tools, pins.json and review.json
+with the separately recorded tip. Earlier commands below are historical.
+The new generation follows A1 without changing its implementation.
+A1 remediation and independent review remain outstanding. Stop before A2.
+
+## A1 verification-reproducibility — December 16, 2026
+Owner accepted A0 locally and authorized A1 only under charter v1. Independent
+review deferred. Focused 157 passed, full 1625 passed, seven private exclusions,
+zero warnings. See [validation](../specs/features/verification-reproducibility/validation.md).
+Authoritative workspace $MISSION_ROOT/linked. At its parent
+use project Python with -B a1_verify.py verify or -B a1_verify.py restore
+NEW_DIRECTORY. See a1-pins.json and a1-review.json. Restore supplies allowlisted
+files only. Other tracked files including .gitignore come from baseline HEAD.
+Stop before A2.
+
+## A0 Git workspace completion — 2026-12-16
+The owner authorized one branch and linked checkout to resolve the prior
+deviation. Authoritative workspace $MISSION_ROOT/linked
+on mission/autonomous-personal-readiness-1-a0 at af30936f7d78781ee4a0fa640cdfa4fc621e6a0f.
+The previous standalone work and original pins remain historical evidence.
+Use $MISSION_ROOT/checkpoints/mission-checkpoint-setup-linked
+with sibling mission-root files linked-pins.json and linked-review.json.
+Local technical review only, no independent reviewer. Stop before A1.
+
+## A0 recovery handoff — 2026-12-16
+Owner authorized autonomous-personal-readiness-1 v1 A0 only, no subagents.
+The last verifiable earlier setup was mission branch registration at af30936.
+Missing prior work, audit and synthetic temporary directories
+leave prior unstaged progress unknown. This is a fresh checkpoint chain.
+Private standalone work is $MISSION_ROOT/work and snapshots
+are in $MISSION_ROOT/checkpoints. See sibling pins.json,
+review.json and checkpoint.py. See specs/features/mission-checkpoint-setup/.
+A0 implemented for local review. No A1 authorization, acceptance or integration.
+
 # PROJECT_STATUS.md — Resume_Assistant Development Handoff
+
+## Final autonomous charter preparation and acceptance clarification — 2026-12-12
+
+The owner accepted the audit findings/direction in principle and requested a final
+one-approval execution charter, with application implementation deferred. The
+[charter](../specs/engineering/autonomous-execution-charter.md) is AWAITING MISSION
+APPROVAL. It proposes consecutive cumulative unstaged development, per-feature
+snapshots/diffs/test evidence and technical review using independent agents where
+available. Explicit mission exceptions delegate package execution and local
+dependency progression. Publication, merge, cleanup, private-provider use and
+canonical regeneration retain separate authority. Phase A addresses security and
+integrity before workflow/output improvements. Phase B has explicit private and
+human-evaluation gates. The preceding proposal is retained as historical planning.
+
+The audit's earlier ACCEPTED transition for af30936 combined an ambiguous handoff
+response with a later independent recommendation. That inference exceeded the
+recorded acceptance scope. The December 10 package/implementation approval,
+earlier handoff Accepted response, owner-reported independent APPROVE WITH
+NON-BLOCKING OBSERVATIONS, and audit acceptance in principle have distinct scopes.
+Current correction status is AWAITING FINAL ACCEPTANCE. Explicit final acceptance
+for af30936 after review is unconfirmed, and merge authority remains pending.
+The pinned review link and observation details are still outstanding evidence.
+The earlier entries below preserve the historical record and are superseded on
+this acceptance question by this clarification.
+
+Two independent agents reviewed the acceptance evidence and checkpoint proposal.
+The final charter includes a separate technical-review fallback when agents are
+unavailable and manifest bindings to baseline/predecessor/tested snapshots.
+All preparation remains unstaged and uncommitted. Application implementation has
+not begun. Charter approval itself can authorize Phase A without another start
+confirmation, while the restricted-operation gates remain explicit.
+
+## Comprehensive audit and correction acceptance reconciliation — 2026-12-12
+
+Owner reports independent APPROVE WITH NON-BLOCKING OBSERVATIONS for published
+`af30936f7d78781ee4a0fa640cdfa4fc621e6a0f`. Together with the earlier Accepted
+response, this reconciles compact-scoring-correction to ACCEPTED, awaiting
+separate merge authorization. Finding 01 has an accepted correction on that
+branch. Remote main remains `532023a228c0dd1622455c5f3c7b52547f2f63ec`.
+Review observation details and a commit-pinned review URL have not been supplied.
+The earlier response-only record below retains the evidence available then.
+
+The owner assigned a comprehensive audit and autonomous-development preparation,
+with implementation and Git mutations excluded. Three reviewer/investigator
+agents inspected Git, core integrity and document/workflow boundaries. The lead
+verified source and reran synthetic defect probes. The completed isolated suite
+passed 1,625 tests with seven private exclusions and 11 existing XML warnings.
+Dependency check passed. Publication confinement, version rejection, coordinate
+validation, run allocation/root isolation and UI review disclosure need correction.
+Application source, tests and canonical private artifacts were unchanged.
+
+The [project audit](audits/2026-12-12-project-audit.md) contains findings,
+milestone assessment, exact verification and dependency-ordered features through
+personal-use readiness. The [branch reconciliation](audits/2026-12-12-branch-reconciliation.md)
+identifies delivered branches, unsafe equivalent history and retained work.
+The [autonomous execution proposal](../specs/engineering/autonomous-execution-proposal.md)
+defines checkpoint choices, authorization and stopping criteria. These proposals
+await owner approval. Existing seven unstaged documentation changes were preserved
+and extended. All audit work remains unstaged and uncommitted.
+
+## Owner response to the compact scoring publication handoff — 2026-12-12
+
+The owner replied “Accepted.” to the handoff for published commit
+`af30936f7d78781ee4a0fa640cdfa4fc621e6a0f`. The response supplied no
+independent review verdict or commit-pinned review link. The feature remains
+PUBLISHED — AWAITING INDEPENDENT REVIEW under the
+[feature lifecycle](../specs/engineering/lifecycle.md). Merge authorization is separate.
+
+## Compact scoring correction publication — 2026-12-12
+
+**PUBLISHED — AWAITING INDEPENDENT REVIEW.** Read-only GitHub ref verification placed
+`feature/compact-scoring-correction` at [af30936](https://github.com/AlaaBadawii/Resume_Assistant/commit/af30936f7d78781ee4a0fa640cdfa4fc621e6a0f) and `main` at its parent
+`532023a228c0dd1622455c5f3c7b52547f2f63ec`. The advertised heads for PRs
+1–3 point to earlier commits. The next gate is independent review of the
+published 15-file correction against its parent. Final owner acceptance of
+Finding 01 and separate merge authorization are pending. M2 depends on verified
+integration and explicit owner approval for canonical regeneration.
 
 ## Compact scoring correction — 2026-12-10
 
@@ -1868,3 +2040,12 @@ headless LibreOffice (`libreoffice-writer`).
 - `docx_renderer.py` adds plain-text assembly with local header/signature, a cover-letter DOCX builder using the existing Calibri/margin/no-table styles, and a PDF wrapper that reuses the isolated per-export LibreOffice profile. `filenames.py` adds `build_cover_letter_stem()` with the `_Cover_Letter` suffix and the same 80-character cap.
 - `ui.py` adds a second **Generate Cover Letter** button, a Cover Letter tab with its own KPI strip, PDF/DOCX downloads, audit Markdown, and copy-ready plain text. Resume and cover-letter outputs are held in separate components so generating one does not clear the other. `cli.py` adds the `generate-cover-letter` subcommand and aggregate summary.
 - Verification: **1,582 passed / 7 private-source exclusions / 11 existing python-docx warnings**, including all **20 cover-letter cases**. Tests used synthetic candidate and job inputs and offline provider responses. The PDF-only CLI case used the installed LibreOffice to produce a one-page, mode-`0600` PDF with no intermediate DOCX left behind. `pip check` and `git diff --check` passed.
+
+## December 16 · Phase A continuation
+Owner activated charter v1 for autonomous-personal-readiness-1 through A10,
+including F01–07, conforming packages, consecutive verified local checkpoints,
+one independent reviewer at a time and synthetic Phase B preparation.
+Prior A0/A1 execution limits are superseded. Preserve architecture, schemas,
+dependencies, owner files and all checkpoints. No private inputs, providers,
+canonical regeneration, Git writes, publication or acceptance. Material changes
+remain owner decisions. A0 AC5e reopened after independent deletion reproduction.

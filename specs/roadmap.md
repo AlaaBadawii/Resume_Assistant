@@ -1,3 +1,11 @@
+## December 16 · current mission position
+
+The owner confirmed compact 2.1.1 accepted and integrated via PR #4 at
+82b27c1d2a9f227d64e86b892347c8490ce40214. Preserve 2.1.0 historical replay.
+Charter v1 continuation covers local engineering through [A10](features/phase-a-readiness-review/validation.md)
+and Phase B preparation only. B1 needs separate authority. Earlier pending
+decisions, next steps and narrower grants below are historical where superseded.
+
 # Product delivery roadmap
 
 Milestone order expresses direction. Implementation requires an approved feature
@@ -7,7 +15,7 @@ feature states and gates. [Vision](constitution/vision.md) defines the horizons.
 | ID | Outcome and existing contribution | Dependencies and remaining gate |
 |---|---|---|
 | M0 | A fresh agent can navigate product intent, contracts, reviews and exact publication authority. Existing constitution and push skill contribute. | Full published governance scope accepted at 52f361c and INTEGRATED via PR #2 at 279a0aa. Runtime-testing observation remains open. |
-| M1 | Trustworthy local candidate evidence and deterministic planning. Core extraction, analysis, matching and source-aware planning have scoped approvals. | Resolve compact scoring interpretation and policy compatibility, verify/accept remediation, then owner-authorized integration. Decide historical privacy treatment separately. |
+| M1 | Trustworthy local candidate evidence and deterministic planning. Core extraction, analysis, matching and source-aware planning have scoped approvals. | Obtain explicit final acceptance of published 2.1.1 after its reported independent recommendation, then separate integration authorization. Resolve audit publication confinement/version/provenance findings. Decide historical privacy treatment separately. |
 | M2 | Accepted current source and fresh candidate-dependent inputs. Master validation already established source/pair integrity and known limitations. | M1 accepted/integrated, explicit owner approval for canonical processed regeneration. Preserve historical generations. No DOCX promotion is needed. |
 | M3 | Reliable compact application workflow with usable resume exports. Core generation/rendering is approved; compact layout, filenames, orchestration, cache and UI exist. | M2, compact/layout usability review, cold/cached and failure-path workflow acceptance. Split document usability from workflow acceptance. |
 | M4 | Resume and cover-letter quality demonstrated on real intended applications. Letters and repair hardening exist. | M3, separate endpoint/data authorization for private provider runs, claim and language review, letter workflow and reliability acceptance. |
@@ -17,14 +25,24 @@ feature states and gates. [Vision](constitution/vision.md) defines the horizons.
 
 ## Current position and order
 
+The [December 12 engineering audit](../docs/audits/2026-12-12-project-audit.md)
+adds publication confinement/integrity and workflow isolation corrections before
+current-source regeneration and workflow acceptance. The [feature index](features/README.md)
+links the complete proposed dependency sequence through M5. It is proposed work
+awaiting owner approval. M3/M4 code acceptance at 52f361c is preserved. Output
+quality and real workflow evaluation remain outstanding. The
+[final autonomous execution charter](engineering/autonomous-execution-charter.md)
+proposes consecutive local feature checkpoints under one mission approval. Its
+Phase A security-first order supersedes the audit ordering for future execution
+if approved. Phase B private operations retain separate authorization gates.
+
 Owner acceptance of the full 52f361c scope supersedes earlier pending application
 acceptance and integration gates. PR #2 integrated the exact accepted tree at
 279a0aa after verified remote baseline/ancestry/privacy checks. M0 is integrated.
-M1 implementation is accepted/integrated with Finding 01 unresolved; the next
+M1 baseline implementation is accepted/integrated. Finding 01 has a published correction awaiting explicit final acceptance; the current
 bounded feature is [compact-scoring-correction](features/compact-scoring-correction/spec.md),
-IMPLEMENTED — AWAITING LOCAL REVIEW. The owner approved scoring, policy 2.1.1
-and isolated local private comparisons on 2026-12-10. Final correction acceptance
-and integration remain separate gates. Canonical regeneration stays unauthorized.
+AWAITING FINAL ACCEPTANCE at [af30936](https://github.com/AlaaBadawii/Resume_Assistant/commit/af30936f7d78781ee4a0fa640cdfa4fc621e6a0f). The owner approved scoring, policy 2.1.1
+and isolated local private comparisons on 2026-12-10. The owner reports independent APPROVE WITH NON-BLOCKING OBSERVATIONS. Earlier handoff acceptance does not establish final feature acceptance after review. Final acceptance, separate merge authorization and integration remain pending. Review observations and their pinned link are outstanding evidence. Canonical regeneration stays unauthorized.
 The historical baseline limitations, privacy issue, runtime-testing observation
 and later product/evaluation decisions remain open. M3/M4 code acceptance does
 not replace real document quality or workflow/readiness evaluation.

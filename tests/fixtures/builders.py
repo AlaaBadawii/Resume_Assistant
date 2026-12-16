@@ -67,12 +67,12 @@ def build_nested_table_document(path):
     outer_tbl = outer._tbl
     tr_element = [c for c in outer_tbl if c.tag == (W + 'tr')][0]
     tc_elements = [c for c in tr_element if c.tag == (W + 'tc')]
-    inner_tbl = OxmlElement('w:tbl', tc_elements[1])
-    inner_tr = OxmlElement('w:tr', inner_tbl)
-    inner_tc = OxmlElement('w:tc', inner_tr)
-    inner_p = OxmlElement('w:p', inner_tc)
-    inner_r = OxmlElement('w:r', inner_p)
-    inner_t = OxmlElement('w:t', inner_r)
+    inner_tbl = OxmlElement('w:tbl')
+    inner_tr = OxmlElement('w:tr')
+    inner_tc = OxmlElement('w:tc')
+    inner_p = OxmlElement('w:p')
+    inner_r = OxmlElement('w:r')
+    inner_t = OxmlElement('w:t')
     inner_t.text = 'nested inner cell'
     inner_r.append(inner_t)
     inner_p.append(inner_r)
@@ -87,9 +87,9 @@ def build_hyperlink_document(path):
     document = Document()
     paragraph = document.add_paragraph()
     run = paragraph.add_run('See the documentation at ')
-    hyperlink = OxmlElement('w:hyperlink', paragraph._p)
-    hyperlink_run = OxmlElement('w:r', hyperlink)
-    hyperlink_text = OxmlElement('w:t', hyperlink_run)
+    hyperlink = OxmlElement('w:hyperlink')
+    hyperlink_run = OxmlElement('w:r')
+    hyperlink_text = OxmlElement('w:t')
     hyperlink_text.text = 'https://example.com/project'
     hyperlink_run.append(hyperlink_text)
     hyperlink.append(hyperlink_run)
@@ -109,10 +109,10 @@ def build_header_footer_document(path):
 def build_textbox_document(path):
     document = Document()
     paragraph = document.add_paragraph()
-    textbox = OxmlElement('w:txbxContent', paragraph._p)
-    textbox_paragraph = OxmlElement('w:p', textbox)
-    textbox_run = OxmlElement('w:r', textbox_paragraph)
-    textbox_text = OxmlElement('w:t', textbox_run)
+    textbox = OxmlElement('w:txbxContent')
+    textbox_paragraph = OxmlElement('w:p')
+    textbox_run = OxmlElement('w:r')
+    textbox_text = OxmlElement('w:t')
     textbox_text.text = 'inside textbox'
     textbox.append(textbox_paragraph)
     paragraph._p.append(textbox)
@@ -131,10 +131,10 @@ def build_hyperlink_relationship_document(path):
         rId='rId99',
         is_external=True,
     )
-    hyperlink = OxmlElement('w:hyperlink', paragraph._p)
+    hyperlink = OxmlElement('w:hyperlink')
     hyperlink.set(qn('r:id'), rel.rId)
-    hyperlink_run = OxmlElement('w:r', hyperlink)
-    hyperlink_text = OxmlElement('w:t', hyperlink_run)
+    hyperlink_run = OxmlElement('w:r')
+    hyperlink_text = OxmlElement('w:t')
     hyperlink_text.text = 'the real project'
     hyperlink_run.append(hyperlink_text)
     hyperlink.append(hyperlink_run)
@@ -146,10 +146,10 @@ def build_unresolved_hyperlink_document(path):
     document = Document()
     paragraph = document.add_paragraph()
     paragraph.add_run('See ')
-    hyperlink = OxmlElement('w:hyperlink', paragraph._p)
+    hyperlink = OxmlElement('w:hyperlink')
     hyperlink.set(qn('r:id'), 'rIdZZZ')
-    hyperlink_run = OxmlElement('w:r', hyperlink)
-    hyperlink_text = OxmlElement('w:t', hyperlink_run)
+    hyperlink_run = OxmlElement('w:r')
+    hyperlink_text = OxmlElement('w:t')
     hyperlink_text.text = 'the missing resource'
     hyperlink_run.append(hyperlink_text)
     hyperlink.append(hyperlink_run)
@@ -172,10 +172,10 @@ def build_table_cell_hyperlink_document(path):
         rId='rId99',
         is_external=True,
     )
-    hyperlink = OxmlElement('w:hyperlink', paragraph._p)
+    hyperlink = OxmlElement('w:hyperlink')
     hyperlink.set(qn('r:id'), rel.rId)
-    hyperlink_run = OxmlElement('w:r', hyperlink)
-    hyperlink_text = OxmlElement('w:t', hyperlink_run)
+    hyperlink_run = OxmlElement('w:r')
+    hyperlink_text = OxmlElement('w:t')
     hyperlink_text.text = 'the real project'
     hyperlink_run.append(hyperlink_text)
     hyperlink.append(hyperlink_run)
@@ -212,12 +212,12 @@ def _append_nested_table_to_cell(table_element, row_index: int, cell_index: int,
     tr_element = rows[row_index]
     tc_elements = [child for child in tr_element if child.tag == (W + 'tc')]
     tc_element = tc_elements[cell_index]
-    nested_tbl = OxmlElement('w:tbl', tc_element)
-    nested_tr = OxmlElement('w:tr', nested_tbl)
-    nested_tc = OxmlElement('w:tc', nested_tr)
-    nested_p = OxmlElement('w:p', nested_tc)
-    nested_r = OxmlElement('w:r', nested_p)
-    nested_t = OxmlElement('w:t', nested_r)
+    nested_tbl = OxmlElement('w:tbl')
+    nested_tr = OxmlElement('w:tr')
+    nested_tc = OxmlElement('w:tc')
+    nested_p = OxmlElement('w:p')
+    nested_r = OxmlElement('w:r')
+    nested_t = OxmlElement('w:t')
     nested_t.text = text
     nested_r.append(nested_t)
     nested_p.append(nested_r)
@@ -262,7 +262,7 @@ NUMBERING_OVERRIDE_XML = (
 def _set_num_pr(paragraph, num_id: int, ilvl: int) -> None:
     pPr = paragraph._p.pPr
     if pPr is None:
-        pPr = OxmlElement('w:pPr', paragraph._p)
+        pPr = OxmlElement('w:pPr')
         paragraph._p.append(pPr)
     numPr = OxmlElement('w:numPr')
     ilvl_el = OxmlElement('w:ilvl')
@@ -486,3 +486,26 @@ def append_hyperlink(paragraph, text, *, relationship_id=None, anchor=None):
     hyperlink.append(run)
     paragraph._p.append(hyperlink)
     return hyperlink
+
+
+def writer_pdf(pages=1):
+    """Small classic PDF with real object offsets for offline converter tests."""
+    kids = ' '.join(f'{i+4} 0 R' for i in range(pages))
+    objects = [
+        '<</Type/Catalog/Pages 2 0 R>>',
+        f'<</Type/Pages/Kids[{kids}]/Count {pages}/MediaBox[0 0 612 792]>>',
+        '<</Length 4>>\nstream\nq Q\nendstream',
+        *['<</Type/Page/Parent 2 0 R/Contents 3 0 R>>'] * pages,
+    ]
+    data = bytearray(b'%PDF-1.6\n')
+    offsets = []
+    for i, obj in enumerate(objects, 1):
+        offsets.append(len(data))
+        data.extend(f'{i} 0 obj\n{obj}\nendobj\n'.encode())
+    xref = len(data)
+    size = len(objects) + 1
+    data.extend(f'xref\n0 {size}\n0000000000 65535 f \n'.encode())
+    for offset in offsets:
+        data.extend(f'{offset:010d} 00000 n \n'.encode())
+    data.extend(f'trailer\n<</Size {size}/Root 1 0 R>>\nstartxref\n{xref}\n%%EOF\n'.encode())
+    return bytes(data)

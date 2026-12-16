@@ -7,9 +7,9 @@ scenarios. Uses synthetic fixtures only.
 
 import hashlib
 import io
+import tempfile
 import json
 import os
-import tempfile
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from unittest.mock import Mock, patch
@@ -68,8 +68,8 @@ def _make_project_document(path, version, gap=False):
     document.save(path)
 
 
-def _make_project(name, *, existing=True, gap=False):
-    root = Path(tempfile.mkdtemp(prefix=SANDBOX_PREFIX + name + '-', dir='/tmp/opencode'))
+def _make_project(tmp_path, name, *, existing=True, gap=False):
+    root = Path(tempfile.mkdtemp(prefix=SANDBOX_PREFIX + name + '-', dir=tmp_path))
     input_path = root / 'source.docx'
     catalog = root / 'data/private/processed/candidate_evidence.json'
     snapshot = root / 'data/private/processed/document_snapshot.json'
@@ -148,8 +148,8 @@ def _observed(item, *, generation_id):
     return result
 
 
-def _publication_failure(number, *, existing=True):
-    item = _make_project(f'replace-{number}-existing-{existing}', existing=existing)
+def _publication_failure(tmp_path, number, *, existing=True):
+    item = _make_project(tmp_path, f'replace-{number}-existing-{existing}', existing=existing)
     real_replace = os.replace
     calls = []
 
@@ -191,25 +191,25 @@ def _publication_failure(number, *, existing=True):
     return result
 
 
-def test_first_replacement_failure_leaves_no_committed_pair():
-    result = _publication_failure(1, existing=False)
+def test_first_replacement_failure_leaves_no_committed_pair(tmp_path):
+    result = _publication_failure(tmp_path, 1, existing=False)
     assert result['generation_selected'] == 'none'
 
 
-def test_second_replacement_failure_leaves_committed_generation_unchanged():
-    result = _publication_failure(2)
+def test_second_replacement_failure_leaves_committed_generation_unchanged(tmp_path):
+    result = _publication_failure(tmp_path, 2)
     # The manifest is the sole commit point, so the committed generation stays A.
     assert result['generation_id'] == result['committed_generation_id']
     assert result['source_hashes_agree']
 
 
-def test_first_publication_second_failure_leaves_no_committed_pair():
-    result = _publication_failure(2, existing=False)
+def test_first_publication_second_failure_leaves_no_committed_pair(tmp_path):
+    result = _publication_failure(tmp_path, 2, existing=False)
     assert result['generation_selected'] == 'none'
 
 
-def test_publication_validation_order_snapshot_before_catalog():
-    item = _make_project('validation-order')
+def test_publication_validation_order_snapshot_before_catalog(tmp_path):
+    item = _make_project(tmp_path, 'validation-order')
     real_extract = extractor_module.MasterResumeExtractor.extract
     validation_reached = []
 
@@ -230,8 +230,8 @@ def test_publication_validation_order_snapshot_before_catalog():
     assert validation_reached == ['snapshot', 'catalog']
 
 
-def test_committed_pair_reader_checksums_verified():
-    item = _make_project('checksum-verify')
+def test_committed_pair_reader_checksums_verified(tmp_path):
+    item = _make_project(tmp_path, 'checksum-verify')
     with patch.object(cli_module, 'PROJECT_ROOT', item['root']):
         snapshot, catalog, manifest, gen_id = load_committed_pair(
             cli_module.PROJECT_ROOT, item['catalog']
@@ -241,16 +241,16 @@ def test_committed_pair_reader_checksums_verified():
     assert snapshot.source_filename == catalog.source_document.filename
 
 
-def test_manifest_is_at_committed_address():
-    item = _make_project('manifest-address')
+def test_manifest_is_at_committed_address(tmp_path):
+    item = _make_project(tmp_path, 'manifest-address')
     assert item['catalog'].exists()
     document = json.loads(item['catalog'].read_text())
     assert document.get('format') == MANIFEST_FORMAT_KIND
     assert document.get('format_version') == PUBLICATION_FORMAT_VERSION
 
 
-def test_legacy_catalog_still_loadable():
-    item = _make_project('legacy-loadable')
+def test_legacy_catalog_still_loadable(tmp_path):
+    item = _make_project(tmp_path, 'legacy-loadable')
     legacy = CandidateEvidenceCatalog(
         schema_version='3.0.0',
         source_document=SourceDocumentInfo(filename='legacy.docx', sha256='a' * 64, statistics=None),
@@ -295,8 +295,8 @@ def test_committed_pair_reader_rejects_nonobjects_before_manifest_detection(tmp_
     detector.assert_not_called()
 
 
-def test_publication_pair_source_hash_consistency():
-    item = _make_project('hash-consistency')
+def test_publication_pair_source_hash_consistency(tmp_path):
+    item = _make_project(tmp_path, 'hash-consistency')
     with patch.object(cli_module, 'PROJECT_ROOT', item['root']):
         snapshot, catalog, manifest, gen_id = load_committed_pair(
             cli_module.PROJECT_ROOT, item['catalog']
@@ -305,8 +305,8 @@ def test_publication_pair_source_hash_consistency():
     assert manifest.source_sha256 == snapshot.source_sha256
 
 
-def test_publication_pair_source_filename_consistency():
-    item = _make_project('filename-consistency')
+def test_publication_pair_source_filename_consistency(tmp_path):
+    item = _make_project(tmp_path, 'filename-consistency')
     with patch.object(cli_module, 'PROJECT_ROOT', item['root']):
         snapshot, catalog, manifest, gen_id = load_committed_pair(
             cli_module.PROJECT_ROOT, item['catalog']
@@ -315,8 +315,8 @@ def test_publication_pair_source_filename_consistency():
     assert manifest.source_filename == snapshot.source_filename
 
 
-def test_immutable_generation_not_overwritten():
-    item = _make_project('immutable')
+def test_immutable_generation_not_overwritten(tmp_path):
+    item = _make_project(tmp_path, 'immutable')
     from resume_assistant.publication_store import reserve_generation
     with patch.object(cli_module, 'PROJECT_ROOT', item['root']):
         bundle_key = resolve_bundle_key(cli_module.PROJECT_ROOT, item['catalog'])
@@ -328,15 +328,15 @@ def test_immutable_generation_not_overwritten():
             reserve_generation(cli_module.PROJECT_ROOT, bundle_key, gen_id)
 
 
-def test_manifest_does_not_leak_private_values():
-    item = _make_project('no-leak')
+def test_manifest_does_not_leak_private_values(tmp_path):
+    item = _make_project(tmp_path, 'no-leak')
     document = json.loads(item['catalog'].read_text())
     combined = json.dumps(document)
     assert MARKER not in combined
 
 
-def test_reader_rejects_missing_snapshot():
-    item = _make_project('missing-snapshot')
+def test_reader_rejects_missing_snapshot(tmp_path):
+    item = _make_project(tmp_path, 'missing-snapshot')
     with patch.object(cli_module, 'PROJECT_ROOT', item['root']):
         generation_dir = item['root'] / 'data/private/processed/.extractions' / resolve_bundle_key(
             cli_module.PROJECT_ROOT, item['catalog']
@@ -349,8 +349,8 @@ def test_reader_rejects_missing_snapshot():
             load_committed_pair(cli_module.PROJECT_ROOT, item['catalog'])
 
 
-def test_reader_rejects_missing_catalog():
-    item = _make_project('missing-catalog')
+def test_reader_rejects_missing_catalog(tmp_path):
+    item = _make_project(tmp_path, 'missing-catalog')
     with patch.object(cli_module, 'PROJECT_ROOT', item['root']):
         generation_dir = item['root'] / 'data/private/processed/.extractions' / resolve_bundle_key(
             cli_module.PROJECT_ROOT, item['catalog']
@@ -363,8 +363,8 @@ def test_reader_rejects_missing_catalog():
             load_committed_pair(cli_module.PROJECT_ROOT, item['catalog'])
 
 
-def test_reader_rejects_checksum_mismatch():
-    item = _make_project('checksum-mismatch')
+def test_reader_rejects_checksum_mismatch(tmp_path):
+    item = _make_project(tmp_path, 'checksum-mismatch')
     with patch.object(cli_module, 'PROJECT_ROOT', item['root']):
         load_committed_pair(cli_module.PROJECT_ROOT, item['catalog'])
         generation_dir = item['root'] / 'data/private/processed/.extractions' / resolve_bundle_key(
@@ -380,8 +380,8 @@ def test_reader_rejects_checksum_mismatch():
         tampered.write_bytes(data)
 
 
-def test_match_job_with_manifest_uses_coherent_pair():
-    item = _make_project('coherent-match')
+def test_match_job_with_manifest_uses_coherent_pair(tmp_path):
+    item = _make_project(tmp_path, 'coherent-match')
     job = item['root'] / 'analysis.json'
     job.write_text(_analysis().model_dump_json(), encoding='utf-8')
     match_path = item['catalog'].parent / 'match.json'
@@ -398,8 +398,8 @@ def test_match_job_with_manifest_uses_coherent_pair():
     assert match.requirements[0].matching_method == 'exact_normalized_phrase_v2'
 
 
-def test_legacy_catalog_matching_unchanged():
-    item = _make_project('legacy-match')
+def test_legacy_catalog_matching_unchanged(tmp_path):
+    item = _make_project(tmp_path, 'legacy-match')
     legacy = CandidateEvidenceCatalog(
         schema_version='3.0.0',
         source_document=SourceDocumentInfo(filename='legacy.docx', sha256='a' * 64, statistics=None),
@@ -436,8 +436,8 @@ def test_legacy_catalog_matching_unchanged():
     assert match.requirements[0].status == 'supported'
 
 
-def test_no_automatic_generation_deletion():
-    item = _make_project('no-deletion')
+def test_no_automatic_generation_deletion(tmp_path):
+    item = _make_project(tmp_path, 'no-deletion')
     with patch.object(cli_module, 'PROJECT_ROOT', item['root']):
         generation_dir = item['root'] / 'data/private/processed/.extractions' / resolve_bundle_key(
             cli_module.PROJECT_ROOT, item['catalog']
@@ -448,8 +448,8 @@ def test_no_automatic_generation_deletion():
     assert gen_count_after == gen_count_before + 1
 
 
-def test_duplicate_conflicting_snapshot_block_rejected():
-    item = _make_project('duplicate-block')
+def test_duplicate_conflicting_snapshot_block_rejected(tmp_path):
+    item = _make_project(tmp_path, 'duplicate-block')
     real_extract = extractor_module.MasterResumeExtractor.extract
 
     def conflicting_extract(worker):
@@ -465,8 +465,8 @@ def test_duplicate_conflicting_snapshot_block_rejected():
     assert exit_code == 2
 
 
-def test_evidence_text_mismatch_rejected():
-    item = _make_project('evidence-mismatch')
+def test_evidence_text_mismatch_rejected(tmp_path):
+    item = _make_project(tmp_path, 'evidence-mismatch')
     real_build = evidence_module.build_evidence_catalog
 
     def mismatched_build(snapshot, *values, **kwargs):
@@ -481,8 +481,8 @@ def test_evidence_text_mismatch_rejected():
     assert exit_code == 2
 
 
-def test_evidence_record_counter_mismatch_rejected():
-    item = _make_project('counter-mismatch')
+def test_evidence_record_counter_mismatch_rejected(tmp_path):
+    item = _make_project(tmp_path, 'counter-mismatch')
     real_build = evidence_module.build_evidence_catalog
 
     def counter_mismatch_build(snapshot, *values, **kwargs):
@@ -496,8 +496,8 @@ def test_evidence_record_counter_mismatch_rejected():
     assert exit_code == 2
 
 
-def test_unsupported_content_detailed_list_disagreement_rejected():
-    item = _make_project('diagnostic-disagreement', gap=True)
+def test_unsupported_content_detailed_list_disagreement_rejected(tmp_path):
+    item = _make_project(tmp_path, 'diagnostic-disagreement', gap=True)
     real_build = evidence_module.build_evidence_catalog
 
     def empty_diagnostics_build(snapshot, *values, **kwargs):
@@ -511,8 +511,8 @@ def test_unsupported_content_detailed_list_disagreement_rejected():
     assert exit_code == 2
 
 
-def test_unsupported_content_counter_disagreement_rejected():
-    item = _make_project('counter-disagreement', gap=True)
+def test_unsupported_content_counter_disagreement_rejected(tmp_path):
+    item = _make_project(tmp_path, 'counter-disagreement', gap=True)
     real_build = evidence_module.build_evidence_catalog
 
     def zero_counter_build(snapshot, *values, **kwargs):
@@ -528,8 +528,8 @@ def test_unsupported_content_counter_disagreement_rejected():
     assert exit_code == 2
 
 
-def test_legacy_absent_vs_explicit_details_distinguished():
-    item = _make_project('legacy-details', gap=True)
+def test_legacy_absent_vs_explicit_details_distinguished(tmp_path):
+    item = _make_project(tmp_path, 'legacy-details', gap=True)
     with patch.object(cli_module, 'PROJECT_ROOT', item['root']):
         _, catalog, _, _ = load_committed_pair(cli_module.PROJECT_ROOT, item['catalog'])
     data_absent = json.loads(json.dumps(catalog.model_dump()))
@@ -544,10 +544,10 @@ def test_legacy_absent_vs_explicit_details_distinguished():
     assert model_absent.extraction_completeness == model_explicit.extraction_completeness
 
 
-def test_validate_publication_pair_rejects_disagreeing_unclassified_blocks():
+def test_validate_publication_pair_rejects_disagreeing_unclassified_blocks(tmp_path):
     from resume_assistant.publication_integrity import validate_publication_pair
 
-    item = _make_project('unclassified-disagreement')
+    item = _make_project(tmp_path, 'unclassified-disagreement')
     with patch.object(cli_module, 'PROJECT_ROOT', item['root']):
         snapshot, catalog, _, _ = load_committed_pair(cli_module.PROJECT_ROOT, item['catalog'])
         catalog.extraction_completeness.unclassified_block_indexes = [9999]
@@ -555,10 +555,10 @@ def test_validate_publication_pair_rejects_disagreeing_unclassified_blocks():
             validate_publication_pair(snapshot, catalog)
 
 
-def test_validate_publication_pair_rejects_unknown_section_references():
+def test_validate_publication_pair_rejects_unknown_section_references(tmp_path):
     from resume_assistant.publication_integrity import validate_publication_pair
 
-    item = _make_project('section-ref-disagreement')
+    item = _make_project(tmp_path, 'section-ref-disagreement')
     with patch.object(cli_module, 'PROJECT_ROOT', item['root']):
         snapshot, catalog, _, _ = load_committed_pair(cli_module.PROJECT_ROOT, item['catalog'])
         catalog.section_references.append('phantom-section-id')
@@ -597,3 +597,147 @@ def test_ragged_table_rows_validate_successfully_in_publication_pair(tmp_path):
     validate_snapshot_structure(snapshot)
     validate_catalog_structure(catalog)
     validate_publication_pair(snapshot, catalog)
+
+
+def test_generation_confinement(tmp_path):
+    item = _make_project(tmp_path, 'confined')
+    root, manifest = item['root'], item['catalog']
+    original = manifest.read_bytes()
+    bundle = manifest.parent / '.extractions' / resolve_bundle_key(root, manifest)
+    saved = tmp_path / 'outside'
+    bundle.rename(saved)
+    bundle.symlink_to(saved)
+    before = set(saved.rglob('*'))
+    mode = saved.stat().st_mode
+    with patch.object(cli_module, 'PROJECT_ROOT', root):
+        with pytest.raises(PublicationError):
+            cli_module.run_extract_master(item['source'], manifest, item['snapshot'])
+        with pytest.raises(PublicationError):
+            load_committed_pair(root, manifest)
+    assert manifest.read_bytes() == original
+    assert set(saved.rglob('*')) == before and mode == saved.stat().st_mode
+
+
+def test_generation_replacement(tmp_path, monkeypatch):
+    item = _make_project(tmp_path, 'replaced')
+    store = cli_module.publication_store
+    reserve = store.reserve_generation
+    outside = tmp_path / 'outside'
+
+    def replace(*args):
+        path, identity = reserve(*args)
+        path.rename(outside)
+        path.mkdir()
+        return path, identity
+
+    monkeypatch.setattr(store, 'reserve_generation', replace)
+    with patch.object(cli_module, 'PROJECT_ROOT', item['root']), pytest.raises(PublicationError):
+        cli_module.run_extract_master(item['source'], item['catalog'], item['snapshot'])
+    assert not list(outside.iterdir())
+    assert item['catalog'].read_bytes() == item['old_bytes'][item['catalog']]
+
+
+def test_linked_source_inputs(tmp_path):
+    item = _make_project(tmp_path, 'linked', existing=False)
+    alias = tmp_path / 'alias.docx'
+    alias.symlink_to(item['source'])
+    with patch.object(cli_module, 'PROJECT_ROOT', item['root']):
+        with pytest.raises(ValueError):
+            cli_module.run_extract_master(alias, item['catalog'], item['snapshot'])
+        with pytest.raises(cli_module.JobAnalysisInputError):
+            cli_module.run_analyze_job(alias, item['catalog'])
+    assert not item['catalog'].exists()
+
+
+def test_generation_moved_during_manifest_write(tmp_path, monkeypatch):
+    item = _make_project(tmp_path, 'commit')
+    manifest = item['catalog']
+    generations = manifest.parent / '.extractions' / resolve_bundle_key(item['root'], manifest) / 'generations'
+    old = set(generations.iterdir())
+    original = os.fdopen
+    moved = tmp_path / 'moved'
+
+    def interrupt(fd, *args, **kwargs):
+        if list(manifest.parent.glob('.resume-assistant-*.tmp')):
+            new, = set(generations.iterdir()) - old
+            new.rename(moved)
+        return original(fd, *args, **kwargs)
+
+    monkeypatch.setattr(os, 'fdopen', interrupt)
+    with patch.object(cli_module, 'PROJECT_ROOT', item['root']), pytest.raises(cli_module.PrivateOutputError):
+        cli_module.run_extract_master(item['source'], manifest, item['snapshot'])
+    assert moved.exists() and manifest.read_bytes() == item['old_bytes'][manifest]
+    assert load_committed_pair(item['root'], manifest)[3] == item['committed_generation_id']
+
+
+@pytest.mark.parametrize('kind', ['manifest', 'catalog', 'snapshot'])
+def test_unknown_publication_version(tmp_path, kind):
+    from pydantic import ValidationError
+
+    item = _make_project(tmp_path, 'version')
+    path = item['catalog']
+    doc = json.loads(path.read_bytes())
+    if kind == 'manifest':
+        doc['format_version'] = '99.0.0'
+    else:
+        target = path.parent / '.extractions' / doc['bundle_key'] / doc[kind]['relative_path']
+        data = json.loads(target.read_bytes())
+        data['format_version'] = '99.0.0'
+        raw = json.dumps(data).encode()
+        target.write_bytes(raw)
+        doc[kind].update(byte_length=len(raw), sha256=hashlib.sha256(raw).hexdigest())
+    path.write_text(json.dumps(doc))
+    with pytest.raises(ValidationError, match='format_version'):
+        load_committed_pair(item['root'], path)
+
+
+def test_source_coordinate_binding(tmp_path):
+    from resume_assistant.publication_integrity import validate_publication_pair
+
+    item = _make_project(tmp_path, 'coordinates')
+    snapshot, catalog, *_ = load_committed_pair(item['root'], item['catalog'])
+    for field, value in [('paragraph_index', 999), ('document_part', 'word/other.xml'),
+                         ('body_block_index', 1), ('cell_index', 0)]:
+        bad = catalog.model_copy(deep=True)
+        setattr(bad.evidence_records[0].source_location, field, value)
+        with pytest.raises(PublicationError):
+            validate_publication_pair(snapshot, bad)
+    first, second = catalog.evidence_records[:2]
+    first.evidence_id, second.evidence_id = second.evidence_id, first.evidence_id
+    with pytest.raises(PublicationError):
+        validate_publication_pair(snapshot, catalog)
+
+
+def test_nested_coordinate_binding(tmp_path):
+    from resume_assistant.publication_integrity import validate_publication_pair
+
+    source = tmp_path / 'nested.docx'
+    builders.build_nested_table_document(source)
+    snapshot = extractor_module.MasterResumeExtractor(source).extract()
+    catalog = evidence_module.build_evidence_catalog(snapshot)
+    validate_publication_pair(snapshot, catalog)
+    record = next(r for r in catalog.evidence_records if r.source_location.nested_table_path)
+    for location in (record.source_location, record.table_context, record.table_context.cell_sources[0]):
+        original = location.nested_table_path
+        location.nested_table_path = [999, 0, 0]
+        with pytest.raises(PublicationError):
+            validate_publication_pair(snapshot, catalog)
+        location.nested_table_path = original
+
+
+def test_manifest_bindings(tmp_path):
+    item = _make_project(tmp_path, 'bindings')
+    path = item['catalog']
+    original = path.read_bytes()
+    for section, key, value in [
+        ('catalog', 'payload_schema_version', '99'),
+        ('snapshot', 'payload_schema_version', '99'),
+        ('catalog', 'kind', 'snapshot'), ('snapshot', 'kind', 'catalog'),
+        (None, 'source_sha256', '0' * 64), (None, 'source_filename', 'other.docx'),
+    ]:
+        doc = json.loads(original)
+        target = doc[section] if section else doc
+        target[key] = value
+        path.write_text(json.dumps(doc))
+        with pytest.raises(PublicationError):
+            load_committed_pair(item['root'], path)

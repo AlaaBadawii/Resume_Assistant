@@ -141,7 +141,50 @@ class PrivateOutput:
         if not stat.S_ISREG(info.st_mode):
             raise PrivateOutputError('Private output destination must be a regular file, not a symlink.')
 
-    def write_json(self, payload_json: str) -> None:
+    def allocate_run(self, base: str, previous: str | None = None) -> Path:
+        """Reserve a fresh name under the pinned runs directory."""
+        self.parent_identity()
+        parent = self._fds[-1]
+        for name in (base, previous):
+            if name is not None and (not name or Path(name).name != name or name == '..'):
+                raise PrivateOutputError('Invalid run name.')
+        os.fchmod(parent, 0o700)
+        suffix = 1
+        while True:
+            name = base if suffix == 1 else f'{base}_{suffix}'
+            self.ensure_current()
+            try:
+                os.mkdir(name, 0o700, dir_fd=parent)
+            except FileExistsError:
+                suffix += 1
+                continue
+            break
+        if previous is not None:
+            self.ensure_current()
+            if not stat.S_ISDIR(os.stat(previous, dir_fd=parent, follow_symlinks=False).st_mode):
+                raise PrivateOutputError('Invalid previous run.')
+            os.rename(previous, name, src_dir_fd=parent, dst_dir_fd=parent)
+        self.ensure_current()
+        return self.path.parent / name
+
+    def reserve_directory(self) -> tuple[int, int]:
+        """Reserve a new child and return its device and inode."""
+        self.ensure_current()
+        parent = self._fds[-1]
+        os.mkdir(self.path.name, 0o700, dir_fd=parent)
+        self.ensure_current()
+        info = os.stat(self.path.name, dir_fd=parent, follow_symlinks=False)
+        if not stat.S_ISDIR(info.st_mode):
+            raise PrivateOutputError('Reserved directory changed.')
+        return _identity(info)
+
+    def parent_identity(self) -> tuple[int, int]:
+        self.ensure_current()
+        if not self._parent_complete:
+            raise PrivateOutputError('Private output parent is missing.')
+        return _identity(os.fstat(self._fds[-1]))
+
+    def write_json(self, payload_json: str, *, before_replace=None) -> None:
         '''Exclusively create and atomically replace relative to the pinned parent.'''
         if not self._parent_complete:
             raise PrivateOutputError('Private output parent directory is not available for writing.')
@@ -173,6 +216,8 @@ class PrivateOutput:
                 handle.write(payload_json)
             self.ensure_current()
             self._validate_target()
+            if before_replace is not None:
+                before_replace()
             os.replace(
                 temporary_name, self.path.name,
                 src_dir_fd=parent_fd, dst_dir_fd=parent_fd,

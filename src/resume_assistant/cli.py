@@ -4,7 +4,6 @@ import argparse
 import contextlib
 import json
 import os
-import stat
 import uuid
 from dataclasses import dataclass
 from pathlib import Path
@@ -36,7 +35,7 @@ from resume_assistant.llm_client import AgentRouterClient, LLMClientError, LLMCo
 from resume_assistant.matching import CandidateJobMatcher, CandidateJobMatchError, CandidateJobVersionError
 from resume_assistant.matching_models import CandidateJobMatch
 from resume_assistant.models import CandidateEvidenceCatalog, DocumentSnapshot
-from resume_assistant.private_input import PrivateInputError, read_artifact_text
+from resume_assistant.private_input import PrivateInputError, read_artifact_text, read_local_bytes
 from resume_assistant.private_output import (
     PrivateOutput, PrivateOutputError, is_private_output, normalize_output_path,
 )
@@ -107,7 +106,7 @@ def _paths_alias(left: Path, right: Path) -> bool:
 
 def _atomic_write_json(path, payload_json: str, *, destination=None) -> None:
     if destination is not None:
-        if normalize_output_path(PROJECT_ROOT, path) != destination.path:
+        if normalize_output_path(destination.root, path) != destination.path:
             raise PrivateOutputError('Artifact destination does not match its pinned directory handle.')
         destination.write_json(payload_json)
     else:
@@ -150,11 +149,18 @@ def _check_captured_hashes(captured, catalog, snapshot) -> None:
         raise ExtractionIntegrityError('Extraction artifact hashes do not match the captured document input.')
 
 
-def run_extract_master(master_path, evidence_output_path, snapshot_output_path=None):
-    master_path = Path(master_path).resolve()
-    evidence_output_path = normalize_output_path(PROJECT_ROOT, evidence_output_path)
+def _default_output(project_root, default: Path) -> Path:
+    if project_root is None:
+        return default
+    return Path(project_root) / 'data/private/processed' / default.name
+
+
+def run_extract_master(master_path, evidence_output_path, snapshot_output_path=None, *, project_root=None):
+    root = PROJECT_ROOT if project_root is None else Path(project_root)
+    master_path = Path(master_path).absolute()
+    evidence_output_path = normalize_output_path(root, evidence_output_path)
     snapshot_output_path = normalize_output_path(
-        PROJECT_ROOT, snapshot_output_path if snapshot_output_path is not None else DEFAULT_SNAPSHOT_OUTPUT_PATH,
+        root, snapshot_output_path if snapshot_output_path is not None else _default_output(project_root, DEFAULT_SNAPSHOT_OUTPUT_PATH),
     )
     if _paths_alias(evidence_output_path, snapshot_output_path):
         raise ExtractionConfigurationError('Evidence and snapshot outputs must be distinct files.')
@@ -163,11 +169,9 @@ def run_extract_master(master_path, evidence_output_path, snapshot_output_path=N
 
     # Pin output directories and check identity before any extraction or
     # validation work. This rejects symlinked directory components up front.
-    evidence_target = PrivateOutput(PROJECT_ROOT, evidence_output_path)
-    snapshot_target = PrivateOutput(PROJECT_ROOT, snapshot_output_path)
-    evidence_target.__enter__()
-    snapshot_target.__enter__()
-    try:
+    evidence_target = PrivateOutput(root, evidence_output_path)
+    snapshot_target = PrivateOutput(root, snapshot_output_path)
+    with evidence_target, snapshot_target:
         # Capture the source and extract the snapshot using the existing
         # Mission 2.2.1 immutable byte capture mechanism.
         extractor = extractor_module.MasterResumeExtractor(source=master_path)
@@ -201,19 +205,19 @@ def run_extract_master(master_path, evidence_output_path, snapshot_output_path=N
         snapshot_target.ensure_current()
 
         # Reserve an immutable generation and write both artifact envelopes.
-        bundle_key = publication_store.resolve_bundle_key(PROJECT_ROOT, evidence_output_path)
+        bundle_key = publication_store.resolve_bundle_key(root, evidence_output_path)
         generation_id = uuid.uuid4().hex
-        generation_dir = publication_store.reserve_generation(PROJECT_ROOT, bundle_key, generation_id)
+        generation_dir, identity = publication_store.reserve_generation(root, bundle_key, generation_id)
 
         catalog_entry = publication_store.write_artifact_envelope(
-            generation_dir,
+            generation_dir, project_root=root, identity=identity,
             kind='catalog',
             payload_schema_version=models.SCHEMA_VERSION,
             payload=restored_catalog.model_dump(mode='json'),
             generation_id=generation_id,
         )
         snapshot_entry = publication_store.write_artifact_envelope(
-            generation_dir,
+            generation_dir, project_root=root, identity=identity,
             kind='snapshot',
             payload_schema_version=models.SCHEMA_VERSION,
             payload=restored_snapshot.model_dump(mode='json'),
@@ -232,7 +236,17 @@ def run_extract_master(master_path, evidence_output_path, snapshot_output_path=N
             snapshot=snapshot_entry,
             catalog=catalog_entry,
         )
-        publication_store.write_manifest(PROJECT_ROOT, evidence_output_path, manifest)
+        with PrivateOutput(root, generation_dir / 'catalog.json',
+                           create_parents=False) as generation:
+            if generation.parent_identity() != identity:
+                raise PublicationError('Reserved generation changed.')
+            def check_commit():
+                snapshot_target.ensure_current()
+                generation.ensure_current()
+
+            evidence_target.write_json(
+                manifest.model_dump_json(indent=2, warnings='error'), before_replace=check_commit,
+            )
 
         commit = PublicationCommit(
             manifest_path=evidence_output_path,
@@ -242,18 +256,16 @@ def run_extract_master(master_path, evidence_output_path, snapshot_output_path=N
             catalog_path=generation_dir / 'catalog.json',
         )
         return catalog, snapshot, sections, unclassified, evidence_output_path, snapshot_output_path, commit
-    finally:
-        evidence_target.__exit__(None, None, None)
-        snapshot_target.__exit__(None, None, None)
 
 
-def run_analyze_job(input_path, output_path=None, *, max_repair_attempts: int = 0):
+def run_analyze_job(input_path, output_path=None, *, project_root=None, max_repair_attempts: int = 0):
+    root = PROJECT_ROOT if project_root is None else Path(project_root)
     try:
-        input_path = Path(input_path).resolve()
+        input_path = Path(input_path).absolute()
     except (OSError, TypeError, ValueError, RuntimeError):
         raise JobAnalysisInputError('Job description input path is not readable.') from None
     output_path = normalize_output_path(
-        PROJECT_ROOT, output_path if output_path is not None else DEFAULT_ANALYSIS_OUTPUT_PATH,
+        root, output_path if output_path is not None else _default_output(project_root, DEFAULT_ANALYSIS_OUTPUT_PATH),
     )
     try:
         if _paths_alias(input_path, output_path):
@@ -261,7 +273,7 @@ def run_analyze_job(input_path, output_path=None, *, max_repair_attempts: int = 
     except OSError:
         raise JobAnalysisInputError('Job description input/output file identity could not be checked.') from None
 
-    with PrivateOutput(PROJECT_ROOT, output_path) as target:
+    with PrivateOutput(root, output_path) as target:
         source_text = sanitize_job_description_text(_read_job_text(input_path))
         client = AgentRouterClient(LLMConfig.from_env())
         analyzer = JobDescriptionAnalyzer(client, max_repair_attempts=max_repair_attempts)
@@ -279,20 +291,12 @@ def run_analyze_job(input_path, output_path=None, *, max_repair_attempts: int = 
 def _read_job_text(path: Path) -> str:
     '''Read a regular UTF-8 input; expected filesystem failures are controlled.'''
     try:
-        info = path.stat()
-        if not stat.S_ISREG(info.st_mode):
-            raise JobAnalysisInputError('Job description input must be a regular file.')
-        flags = os.O_RDONLY | getattr(os, 'O_NOFOLLOW', 0) | getattr(os, 'O_NONBLOCK', 0)
-        fd = os.open(path, flags)
-        try:
-            handle = os.fdopen(fd, 'rb')
-        except BaseException:
-            os.close(fd)
-            raise
-        with handle:
-            if not stat.S_ISREG(os.fstat(handle.fileno()).st_mode):
-                raise JobAnalysisInputError('Job description input must be a regular file.')
-            return handle.read().decode('utf-8')
+        _, data = read_local_bytes(path, label='Job description input', missing_error=FileNotFoundError)
+        return data.decode('utf-8')
+    except PrivateInputError as error:
+        if 'regular file' in str(error):
+            raise JobAnalysisInputError('Job description input must be a regular file.') from None
+        raise JobAnalysisInputError('Job description input file could not be read.') from None
     except FileNotFoundError:
         raise JobAnalysisInputError('Job description input file could not be found.') from None
     except UnicodeDecodeError:
@@ -335,35 +339,37 @@ def _load_job_match_artifact(path) -> CandidateJobMatch:
 
 
 def _load_candidate_evidence_artifact(
-    path, *, include_publication: bool = False,
+    path, *, project_root=None, include_publication: bool = False,
 ) -> CandidateEvidenceCatalog | tuple[
     DocumentSnapshot | None, CandidateEvidenceCatalog, PublicationManifest | None, str | None,
 ]:
+    root = PROJECT_ROOT if project_root is None else Path(project_root)
     '''Load a standalone catalog or the complete validated publication handoff.
 
     The publication-aware reader also handles legacy catalogs. Returning its
     complete handoff avoids recapturing an input to obtain planning metadata.
     '''
     if include_publication:
-        return publication_reader.load_committed_pair(PROJECT_ROOT, path)
+        return publication_reader.load_committed_pair(root, path)
     text = read_artifact_text(path, artifact='candidate_evidence')
     document = _parse_match_artifact(text, label='Candidate evidence artifact', schema_version='3.0.0')
     return CandidateEvidenceCatalog.model_validate_json(json.dumps(document), strict=True)
 
 
-def run_match_job(analysis_path, candidate_evidence_path, output_path=None) -> CandidateJobMatch:
+def run_match_job(analysis_path, candidate_evidence_path, output_path=None, *, project_root=None) -> CandidateJobMatch:
+    root = PROJECT_ROOT if project_root is None else Path(project_root)
     output_path = normalize_output_path(
-        PROJECT_ROOT, output_path if output_path is not None else DEFAULT_JOB_MATCH_OUTPUT_PATH,
+        root, output_path if output_path is not None else _default_output(project_root, DEFAULT_JOB_MATCH_OUTPUT_PATH),
     )
-    with PrivateOutput(PROJECT_ROOT, output_path) as target:
+    with PrivateOutput(root, output_path) as target:
         analysis = _load_job_analysis_artifact(analysis_path)
         catalog, _snapshot, manifest = publication_reader.load_candidate_evidence_input(
-            PROJECT_ROOT, candidate_evidence_path
+            root, candidate_evidence_path
         )
         protected_paths = [Path(os.path.abspath(path)) for path in (analysis_path, candidate_evidence_path)]
         if manifest is not None:
-            bundle_key = publication_store.resolve_bundle_key(PROJECT_ROOT, protected_paths[1])
-            generation_dir = publication_store.generation_dir_path(PROJECT_ROOT, bundle_key, manifest.generation_id)
+            bundle_key = publication_store.resolve_bundle_key(root, protected_paths[1])
+            generation_dir = publication_store.generation_dir_path(root, bundle_key, manifest.generation_id)
             protected_paths.extend((generation_dir / 'catalog.json', generation_dir / 'snapshot.json'))
         _reject_matching_output_aliases(output_path, protected_paths)
         matcher = CandidateJobMatcher(catalog)
@@ -393,6 +399,7 @@ def run_plan_sections(
     candidate_evidence_path: Path,
     output_path: Path | None = None,
     *,
+    project_root: Path | None = None,
     max_projects: int | None = None,
     max_certifications: int | None = None,
     projects_first: bool = False,
@@ -400,6 +407,7 @@ def run_plan_sections(
     preset: str | None = None,
     explicit_preset: bool = True,
 ) -> tuple[Path, ResumeSectionPlan]:
+    root = PROJECT_ROOT if project_root is None else Path(project_root)
     budgets = build_plan_budgets(
         max_projects=max_projects,
         max_certifications=max_certifications,
@@ -408,7 +416,7 @@ def run_plan_sections(
         preset=preset,
     )
     output_path = normalize_output_path(
-        PROJECT_ROOT, output_path if output_path is not None else DEFAULT_SECTION_PLAN_OUTPUT_PATH,
+        root, output_path if output_path is not None else _default_output(project_root, DEFAULT_SECTION_PLAN_OUTPUT_PATH),
     )
     # Normalize lexically, preserving the readers' no-follow symlink checks.
     try:
@@ -422,7 +430,7 @@ def run_plan_sections(
     # Reject explicit aliases before opening any input or output handle.
     _reject_section_plan_aliases(output_path, protected_paths)
 
-    with PrivateOutput(PROJECT_ROOT, output_path) as target:
+    with PrivateOutput(root, output_path) as target:
         analysis = _load_job_analysis_artifact(analysis_path)
 
         match = _load_job_match_artifact(match_path)
@@ -431,7 +439,7 @@ def run_plan_sections(
         # committed generation reads can also fail between existence and open.
         try:
             snapshot, catalog, manifest, generation_id = _load_candidate_evidence_artifact(
-                candidate_path, include_publication=True,
+                candidate_path, include_publication=True, project_root=root,
             )
         except FileNotFoundError:
             raise PrivateInputError('Candidate evidence artifact input file could not be found.') from None
@@ -439,9 +447,9 @@ def run_plan_sections(
         # The actual manifest address is the path passed to the reader. Manifest
         # selector fields are metadata, not alternate input addresses.
         if manifest is not None:
-            bundle_key = publication_store.resolve_bundle_key(PROJECT_ROOT, candidate_path)
+            bundle_key = publication_store.resolve_bundle_key(root, candidate_path)
             generation_dir = publication_store.generation_dir_path(
-                PROJECT_ROOT, bundle_key, generation_id
+                root, bundle_key, generation_id
             )
             protected_paths.extend((
                 candidate_path, generation_dir / 'catalog.json', generation_dir / 'snapshot.json',
@@ -526,23 +534,25 @@ def run_generate_resume(
     output_docx_path: Path | None = None,
     output_pdf_path: Path | None = None,
     *,
+    project_root: Path | None = None,
     page_size: str = docx_renderer.DEFAULT_PAGE_SIZE,
     strict_metrics: bool = False,
     user_instructions: str | None = None,
     max_repair_attempts: int = 1,
 ) -> tuple[Path, Path | None, TailoredResumeArtifact]:
+    root = PROJECT_ROOT if project_root is None else Path(project_root)
     if output_docx_path is None and output_pdf_path is None:
         raise ExtractionConfigurationError(
             'At least one of --output-docx or --output-pdf must be provided.'
         )
     output_json_path = normalize_output_path(
-        PROJECT_ROOT,
-        output_json_path if output_json_path is not None else DEFAULT_RESUME_JSON_OUTPUT_PATH,
+        root,
+        output_json_path if output_json_path is not None else _default_output(project_root, DEFAULT_RESUME_JSON_OUTPUT_PATH),
     )
     if output_docx_path is not None:
-        output_docx_path = normalize_output_path(PROJECT_ROOT, output_docx_path)
+        output_docx_path = normalize_output_path(root, output_docx_path)
     if output_pdf_path is not None:
-        output_pdf_path = normalize_output_path(PROJECT_ROOT, output_pdf_path)
+        output_pdf_path = normalize_output_path(root, output_pdf_path)
     docx_renderer.resolve_page_size(page_size)
     if output_pdf_path is not None and docx_renderer.render_resume_pdf is _DEFAULT_RENDER_RESUME_PDF:
         docx_renderer.find_pdf_converter()
@@ -562,13 +572,13 @@ def run_generate_resume(
     protected_paths = [plan_path, candidate_path]
     _reject_generation_aliases(outputs, protected_paths)
 
-    json_target = PrivateOutput(PROJECT_ROOT, output_json_path)
+    json_target = PrivateOutput(root, output_json_path)
     docx_target = (
-        PrivateOutput(PROJECT_ROOT, output_docx_path)
+        PrivateOutput(root, output_docx_path)
         if output_docx_path is not None else None
     )
     pdf_target = (
-        PrivateOutput(PROJECT_ROOT, output_pdf_path)
+        PrivateOutput(root, output_pdf_path)
         if output_pdf_path is not None else None
     )
     with contextlib.ExitStack() as stack:
@@ -581,7 +591,7 @@ def run_generate_resume(
 
         try:
             snapshot, catalog, manifest, generation_id = _load_candidate_evidence_artifact(
-                candidate_path, include_publication=True,
+                candidate_path, include_publication=True, project_root=root,
             )
         except FileNotFoundError:
             raise PrivateInputError(
@@ -589,9 +599,9 @@ def run_generate_resume(
             ) from None
 
         if manifest is not None:
-            bundle_key = publication_store.resolve_bundle_key(PROJECT_ROOT, candidate_path)
+            bundle_key = publication_store.resolve_bundle_key(root, candidate_path)
             generation_dir = publication_store.generation_dir_path(
-                PROJECT_ROOT, bundle_key, generation_id
+                root, bundle_key, generation_id
             )
             protected_paths.extend((
                 candidate_path,
@@ -661,21 +671,23 @@ def run_generate_cover_letter(
     output_docx_path: Path | None = None,
     output_pdf_path: Path | None = None,
     *,
+    project_root: Path | None = None,
     page_size: str = docx_renderer.DEFAULT_PAGE_SIZE,
     max_repair_attempts: int = 1,
 ) -> tuple[Path, Path | None, CoverLetterArtifact]:
+    root = PROJECT_ROOT if project_root is None else Path(project_root)
     if output_docx_path is None and output_pdf_path is None:
         raise ExtractionConfigurationError(
             'At least one of --output-docx or --output-pdf must be provided.'
         )
     output_json_path = normalize_output_path(
-        PROJECT_ROOT,
-        output_json_path if output_json_path is not None else DEFAULT_COVER_LETTER_JSON_OUTPUT_PATH,
+        root,
+        output_json_path if output_json_path is not None else _default_output(project_root, DEFAULT_COVER_LETTER_JSON_OUTPUT_PATH),
     )
     if output_docx_path is not None:
-        output_docx_path = normalize_output_path(PROJECT_ROOT, output_docx_path)
+        output_docx_path = normalize_output_path(root, output_docx_path)
     if output_pdf_path is not None:
-        output_pdf_path = normalize_output_path(PROJECT_ROOT, output_pdf_path)
+        output_pdf_path = normalize_output_path(root, output_pdf_path)
     docx_renderer.resolve_page_size(page_size)
     if output_pdf_path is not None and docx_renderer.render_cover_letter_pdf is _DEFAULT_RENDER_COVER_LETTER_PDF:
         docx_renderer.find_pdf_converter()
@@ -696,13 +708,13 @@ def run_generate_cover_letter(
     protected_paths = [plan_path, candidate_path]
     _reject_generation_aliases(outputs, protected_paths, label='Cover letter')
 
-    json_target = PrivateOutput(PROJECT_ROOT, output_json_path)
+    json_target = PrivateOutput(root, output_json_path)
     docx_target = (
-        PrivateOutput(PROJECT_ROOT, output_docx_path)
+        PrivateOutput(root, output_docx_path)
         if output_docx_path is not None else None
     )
     pdf_target = (
-        PrivateOutput(PROJECT_ROOT, output_pdf_path)
+        PrivateOutput(root, output_pdf_path)
         if output_pdf_path is not None else None
     )
     with contextlib.ExitStack() as stack:
@@ -715,7 +727,7 @@ def run_generate_cover_letter(
 
         try:
             snapshot, catalog, manifest, generation_id = _load_candidate_evidence_artifact(
-                candidate_path, include_publication=True,
+                candidate_path, include_publication=True, project_root=root,
             )
         except FileNotFoundError:
             raise PrivateInputError(
@@ -723,9 +735,9 @@ def run_generate_cover_letter(
             ) from None
 
         if manifest is not None:
-            bundle_key = publication_store.resolve_bundle_key(PROJECT_ROOT, candidate_path)
+            bundle_key = publication_store.resolve_bundle_key(root, candidate_path)
             generation_dir = publication_store.generation_dir_path(
-                PROJECT_ROOT, bundle_key, generation_id
+                root, bundle_key, generation_id
             )
             protected_paths.extend((
                 candidate_path,
@@ -811,6 +823,7 @@ def _print_generation_summary(
         f'{str(report.semantic_entailment_verified).lower()}'
     )
     print(f'  human_review_required: {str(report.human_review_required).lower()}')
+    print('  Human review required. Verify facts and final layout. Citation checks cannot establish semantic support.')
     print(f'  findings_error: {counts.get("error", 0)}')
     print(f'  findings_warning: {counts.get("warning", 0)}')
     # Export paths may now contain the candidate's name.
@@ -838,6 +851,7 @@ def _print_cover_letter_summary(
     print(f'  header_source_evidence_records: {len(artifact.header.source_evidence_ids)}')
     print(f'  word_count: {cover_letter_word_count(artifact)}')
     print(f'  traceability_verified: {str(report.traceability_verified).lower()}')
+    print('  Human review required. Verify facts and final layout. Citation checks cannot establish semantic support.')
     print(f'  findings_error: {counts.get("error", 0)}')
     print(f'  findings_warning: {counts.get("warning", 0)}')
     print('  output_json: written')

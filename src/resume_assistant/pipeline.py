@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import fcntl
 import hashlib
 import os
 import re
@@ -21,6 +22,7 @@ from resume_assistant.filenames import (
     known_company,
     usable_role,
 )
+from resume_assistant.compact_selection import CoverageIndex
 from resume_assistant.job_text import sanitize_job_description_text
 from resume_assistant.llm_client import LLMProviderError
 from resume_assistant.matching_models import CandidateJobMatch
@@ -32,7 +34,6 @@ from resume_assistant.resume_generator import build_deterministic_header, saniti
 from resume_assistant.section_plan import ExtractionGenerationIdentity, PlanBudgets, ResumeSectionPlan, build_plan_budgets
 from resume_assistant.section_planner import COMPACT_PLANNER_VERSION, PLANNER_VERSION, SectionPlanner
 
-_PDF_PAGE_PATTERN = re.compile(rb'/Type\s*/Page(?!s)\b')
 _SLUG_TOKEN_PATTERN = re.compile(r'[a-z0-9]+')
 
 
@@ -81,6 +82,7 @@ class PipelineResult:
     compact_tier: int = 0
     overflow_warning: Optional[str] = None
     resume_preview_markdown: str = ''
+    retained_components: tuple[int, int] | None = None
 
 
 @dataclass(frozen=True)
@@ -123,6 +125,15 @@ class _PreparedPipeline:
     match: CandidateJobMatch
     plan: ResumeSectionPlan
     prepared_reused: bool
+    retained_components: tuple[int, int]
+
+
+def _retained_components(plan, match, catalog):
+    eligible = {row.evidence_id for row in plan.evidence_provenance if row.content_eligible}
+    index = CoverageIndex(match, (r for r in catalog.evidence_records if r.evidence_id in eligible))
+    retained = index.mask(plan.selected_evidence_ids).bit_count()
+    supported = sum(component.status == 'supported' for _, _, component, _ in index.rows)
+    return retained, supported
 
 
 def _compute_file_sha256(path: Path) -> str:
@@ -190,18 +201,12 @@ def _allocate_run_dir(
     slug: str,
     *,
     stamp: Optional[str] = None,
+    previous: Path | None = None,
 ) -> Path:
     runs_dir = processed_dir / 'runs'
-    runs_dir.mkdir(parents=True, exist_ok=True)
-    os.chmod(runs_dir, 0o700)
     used_stamp = stamp or datetime.now().strftime('%Y%m%d_%H%M%S')
-    base_name = f'{used_stamp}_{slug or "job"}'
-    candidate = runs_dir / base_name
-    suffix = 1
-    while candidate.exists():
-        suffix += 1
-        candidate = runs_dir / f'{base_name}_{suffix}'
-    return candidate
+    with PrivateOutput(processed_dir.parents[2], runs_dir / '.reservation') as target:
+        return target.allocate_run(f'{used_stamp}_{slug or "job"}', previous.name if previous else None)
 
 
 def format_resume_preview_markdown(artifact) -> str:
@@ -284,13 +289,7 @@ def _retry_on_503(
 
 
 def _count_pdf_pages(pdf_path: Path) -> int:
-    data = pdf_path.read_bytes()
-    return len(_PDF_PAGE_PATTERN.findall(data))
-
-
-def _ensure_private_file_mode(path: Path) -> None:
-    if path.exists():
-        os.chmod(path, 0o600)
+    return docx_renderer.pdf_page_count(pdf_path.read_bytes())
 
 
 def _find_prepared_run(
@@ -377,11 +376,11 @@ def _prepare_pipeline(
         if not cache_hit:
             notify(0.10, 'Stage 1/5: Extracting Master Resume evidence...')
             catalog, snapshot, *_ = cli_module.run_extract_master(
+                project_root=root,
                 master_path=resolved_master,
                 evidence_output_path=cached_evidence_path,
                 snapshot_output_path=cached_snapshot_path,
             )
-            _ensure_private_file_mode(cached_evidence_path)
         candidate_name = build_deterministic_header(catalog, snapshot).full_name
     except Exception as error:  # noqa: BLE001
         raise PipelineStageError(stage, error) from None
@@ -404,7 +403,7 @@ def _prepare_pipeline(
                     master_sha256, cache_hit, cached_evidence_path, candidate_name,
                     run_dir, run_dir / 'job_description.txt', run_dir / 'job_analysis.json',
                     run_dir / 'job_match.json', run_dir / 'section_plan.json', match, plan,
-                    prepared_reused=True,
+                    prepared_reused=True, retained_components=_retained_components(plan, match, catalog),
                 )
 
         stamp = datetime.now().strftime('%Y%m%d_%H%M%S')
@@ -414,29 +413,24 @@ def _prepare_pipeline(
         job_analysis_path = run_dir / 'job_analysis.json'
 
         with PrivateOutput(root, jd_txt_path) as jd_target:
-            os.chmod(run_dir, 0o700)
             jd_target.write_bytes(canonical_jd.encode('utf-8'))
-        _ensure_private_file_mode(jd_txt_path)
 
         notify(0.25, 'Stage 2/5: Analyzing target job description...')
         _in_p, _out_p, _model_name, analysis = _retry_on_503(
             lambda: cli_module.run_analyze_job(
+                project_root=root,
                 input_path=jd_txt_path,
                 output_path=job_analysis_path,
                 max_repair_attempts=1,
             ),
             sleep_fn=sleep_fn,
         )
-        _ensure_private_file_mode(job_analysis_path)
 
         refined_slug = _job_slug_from_analysis(analysis)
         if refined_slug and refined_slug != initial_slug:
-            target_dir = _allocate_run_dir(processed_dir, refined_slug, stamp=stamp)
-            if not target_dir.exists():
-                run_dir.rename(target_dir)
-                run_dir = target_dir
-                jd_txt_path = run_dir / 'job_description.txt'
-                job_analysis_path = run_dir / 'job_analysis.json'
+            run_dir = _allocate_run_dir(processed_dir, refined_slug, stamp=stamp, previous=run_dir)
+            jd_txt_path = run_dir / 'job_description.txt'
+            job_analysis_path = run_dir / 'job_analysis.json'
 
         job_match_path = run_dir / 'job_match.json'
         section_plan_path = run_dir / 'section_plan.json'
@@ -444,15 +438,16 @@ def _prepare_pipeline(
         stage = 3
         notify(0.45, 'Stage 3/5: Matching candidate evidence against job requirements...')
         match = cli_module.run_match_job(
+            project_root=root,
             analysis_path=job_analysis_path,
             candidate_evidence_path=cached_evidence_path,
             output_path=job_match_path,
         )
-        _ensure_private_file_mode(job_match_path)
 
         stage = 4
         notify(0.60, 'Stage 4/5: Planning sections and evidence budgets...')
         _plan_path, plan = cli_module.run_plan_sections(
+            project_root=root,
             analysis_path=job_analysis_path,
             match_path=job_match_path,
             candidate_evidence_path=cached_evidence_path,
@@ -463,7 +458,6 @@ def _prepare_pipeline(
             include_languages=include_languages,
             preset=resolved_preset, explicit_preset=explicit_preset,
         )
-        _ensure_private_file_mode(section_plan_path)
 
         return _PreparedPipeline(
             master_sha256=master_sha256,
@@ -477,7 +471,7 @@ def _prepare_pipeline(
             section_plan_path=section_plan_path,
             match=match,
             plan=plan,
-            prepared_reused=False,
+            prepared_reused=False, retained_components=_retained_components(plan, match, catalog),
         )
     except Exception as error:  # noqa: BLE001
         raise PipelineStageError(stage, error) from None
@@ -529,10 +523,11 @@ def run_resume_pipeline(
         if master_path is not None
         else root / 'data' / 'private' / 'Master_Resume.docx'
     )
-    previous_root = cli_module.PROJECT_ROOT
-    cli_module.PROJECT_ROOT = root
     stage = 1
+    lock = None
     try:
+        lock = os.open(root, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+        fcntl.flock(lock, fcntl.LOCK_EX)
         prepared = _prepare_pipeline(
             sanitized_job_description,
             root=root,
@@ -558,6 +553,7 @@ def run_resume_pipeline(
         resume_pdf_path = prepared.run_dir / f'{stem}.pdf'
         _json_out, _docx_out, artifact = _retry_on_503(
             lambda: cli_module.run_generate_resume(
+                project_root=root,
                 plan_path=prepared.section_plan_path,
                 candidate_evidence_path=prepared.cached_evidence_path,
                 output_json_path=resume_json_path,
@@ -570,8 +566,6 @@ def run_resume_pipeline(
             ),
             sleep_fn=sleep_fn,
         )
-        for path in (resume_json_path, resume_docx_path, resume_pdf_path):
-            _ensure_private_file_mode(path)
 
         compact_tier = 0
         pdf_page_count = _count_pdf_pages(resume_pdf_path)
@@ -589,8 +583,6 @@ def run_resume_pipeline(
                     page_size=page_size,
                     docx_path=resume_docx_path,
                 )
-                _ensure_private_file_mode(resume_docx_path)
-                _ensure_private_file_mode(resume_pdf_path)
                 compact_tier = tier
                 pdf_page_count = _count_pdf_pages(resume_pdf_path)
                 if pdf_page_count <= 1:
@@ -653,6 +645,7 @@ def run_resume_pipeline(
             partial_requirements=partial_reqs,
             gap_requirements=gap_reqs,
             planned_section_counts=planned_counts,
+            retained_components=prepared.retained_components,
             compact_tier=compact_tier,
             overflow_warning=overflow_warning,
             resume_preview_markdown=format_resume_preview_markdown(artifact),
@@ -662,7 +655,8 @@ def run_resume_pipeline(
     except Exception as error:  # noqa: BLE001
         raise PipelineStageError(stage, error) from None
     finally:
-        cli_module.PROJECT_ROOT = previous_root
+        if lock is not None:
+            os.close(lock)
 
 
 def run_cover_letter_pipeline(
@@ -701,10 +695,11 @@ def run_cover_letter_pipeline(
         if master_path is not None
         else root / 'data' / 'private' / 'Master_Resume.docx'
     )
-    previous_root = cli_module.PROJECT_ROOT
-    cli_module.PROJECT_ROOT = root
     stage = 1
+    lock = None
     try:
+        lock = os.open(root, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+        fcntl.flock(lock, fcntl.LOCK_EX)
         prepared = _prepare_pipeline(
             sanitized_job_description,
             root=root,
@@ -732,6 +727,7 @@ def run_cover_letter_pipeline(
         cover_letter_pdf_path = prepared.run_dir / f'{stem}.pdf'
         _json_out, _docx_out, artifact = _retry_on_503(
             lambda: cli_module.run_generate_cover_letter(
+                project_root=root,
                 plan_path=prepared.section_plan_path,
                 candidate_evidence_path=prepared.cached_evidence_path,
                 output_json_path=cover_letter_json_path,
@@ -742,13 +738,6 @@ def run_cover_letter_pipeline(
             ),
             sleep_fn=sleep_fn,
         )
-        for path in (
-            cover_letter_json_path,
-            cover_letter_docx_path,
-            cover_letter_pdf_path,
-        ):
-            _ensure_private_file_mode(path)
-
         pdf_page_count = _count_pdf_pages(cover_letter_pdf_path)
         word_count = cover_letter_word_count(artifact)
         findings = tuple(
@@ -789,4 +778,5 @@ def run_cover_letter_pipeline(
     except Exception as error:  # noqa: BLE001
         raise PipelineStageError(stage, error) from None
     finally:
-        cli_module.PROJECT_ROOT = previous_root
+        if lock is not None:
+            os.close(lock)

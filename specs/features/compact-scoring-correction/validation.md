@@ -1,6 +1,10 @@
 # Compact scoring correction validation
 
-Status IMPLEMENTED — AWAITING LOCAL REVIEW, 2026-12-10. The owner approved
+Current stage is **AWAITING FINAL ACCEPTANCE** at [af30936](https://github.com/AlaaBadawii/Resume_Assistant/commit/af30936f7d78781ee4a0fa640cdfa4fc621e6a0f).
+
+The owner reports independent APPROVE WITH NON-BLOCKING OBSERVATIONS for this exact commit. Earlier handoff acceptance was recorded while independent review was pending. It does not establish explicit final feature acceptance after that recommendation. The audit inference of ACCEPTED is superseded. Final acceptance and separate merge authorization are pending. The pinned review link and individual observations were not supplied. The December 12 audit independently reran the synthetic suite with 1,625 passed, seven deselected and 11 warnings. See [audit evidence](../../../docs/audits/2026-12-12-project-audit.md).
+
+The December 10 local-review record follows. The owner approved
 the complete package, full priority-vector scorer, policy 2.1.1 and the five
 isolated local-only private reevaluations. The plan below is retained; executed
 evidence follows. No final acceptance or publication is claimed.

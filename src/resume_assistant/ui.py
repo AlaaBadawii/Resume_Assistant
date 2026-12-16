@@ -168,6 +168,12 @@ def build_theme() -> gr.themes.Base:
     )
 
 
+REVIEW_NOTICE = (
+    'Human review required. Check every fact against the source and inspect the final layout. '
+    'Citation checks do not verify that the evidence supports each claim.'
+)
+
+
 def format_kpi_strip_html(
     *,
     pages_value: str = '—',
@@ -183,7 +189,7 @@ def format_kpi_strip_html(
     '''Render the 4-card adaptive KPI status strip (plus optional error alert banner).'''
     cards = [
         ('PDF Pages', pages_value, pages_class),
-        ('Traceability', traceability_value, traceability_class),
+        ('Citation checks', traceability_value, traceability_class),
         (third_label, skills_value, ''),
         ('Cache', cache_value, ''),
     ]
@@ -215,10 +221,10 @@ def format_result_kpi_html(result: PipelineResult, page_size: str) -> str:
     page_text = f'{result.pdf_page_count} / 1 ({page_size})' if result.pdf_page_count == 1 else f'{result.pdf_page_count} ({page_size})'
     if result.compact_tier > 0:
         page_text += f' · tier {result.compact_tier}'
-    return format_kpi_strip_html(
+    return f'<p role="status">{REVIEW_NOTICE}</p>' + format_kpi_strip_html(
         pages_value=page_text,
         pages_class='ra-pill-ok' if result.pdf_page_count == 1 else 'ra-pill-warn',
-        traceability_value='Verified' if result.traceability_verified else 'Failed',
+        traceability_value='Passed' if result.traceability_verified else 'Failed',
         traceability_class='ra-pill-ok' if result.traceability_verified else 'ra-pill-warn',
         skills_value=f'{result.skill_count} items',
         cache_value='Hit' if result.cache_hit else 'Refreshed',
@@ -229,8 +235,9 @@ def format_result_markdown(result: PipelineResult, page_size: str) -> str:
     '''Build a PII-safe Markdown audit and JD match breakdown.'''
     page_badge = f'{result.pdf_page_count} page' + ('s' if result.pdf_page_count != 1 else '')
     lines = [
+        REVIEW_NOTICE, '',
         f'- **PDF Output:** `{page_badge}` ({page_size}, `compact_tier={result.compact_tier}`)',
-        f'- **Traceability Verified:** `{result.traceability_verified}`',
+        f'- **Citation checks passed:** `{result.traceability_verified}`',
         f'- **Model / Prompt:** `{result.model}` (`v{result.prompt_version}`)',
         f'- **Technical Skills Emitted:** `{result.skill_count}`',
         f'- **Master Resume Cache:** `{"cache hit" if result.cache_hit else "re-extracted"}` (`{result.master_sha256[:12]}`)',
@@ -255,7 +262,7 @@ def format_result_markdown(result: PipelineResult, page_size: str) -> str:
 
     lines.extend([
         '',
-        '#### JD Match Breakdown',
+        '#### JD Match Breakdown (full catalog requirements)',
         (
             f'- **Supported:** `{result.supported_count}` | '
             f'**Partial:** `{result.partial_count}` | '
@@ -263,6 +270,10 @@ def format_result_markdown(result: PipelineResult, page_size: str) -> str:
             f'**Not Assessable:** `{result.not_assessable_count}`'
         ),
     ])
+    retained = getattr(result, 'retained_components', None)
+    if retained is not None:
+        lines.append(f'- **Plan coverage:** Selected evidence retains {retained[0]} of '
+                     f'{retained[1]} catalog-supported components. Check the final wording separately.')
     assessed_count = result.supported_count + result.partial_count + result.gap_count
     low_direct_match = result.gap_count > 0 and (
         result.supported_count == 0
@@ -271,8 +282,7 @@ def format_result_markdown(result: PipelineResult, page_size: str) -> str:
     if low_direct_match:
         lines.append(
             '- **Low Direct Match:** Few JD-specific requirements are supported by '
-            'selected evidence; the resume emphasizes grounded transferable evidence '
-            'and does not claim unsupported JD skills.'
+            'the catalog. Check transferable evidence and remove unsupported JD claims.'
         )
     if result.supported_requirements:
         lines.extend([
@@ -310,10 +320,10 @@ def format_cover_letter_kpi_html(result: CoverLetterResult, page_size: str) -> s
         if result.pdf_page_count == 1
         else f'{result.pdf_page_count} ({page_size})'
     )
-    return format_kpi_strip_html(
+    return f'<p role="status">{REVIEW_NOTICE}</p>' + format_kpi_strip_html(
         pages_value=page_text,
         pages_class='ra-pill-ok' if result.pdf_page_count == 1 else 'ra-pill-warn',
-        traceability_value='Verified' if result.traceability_verified else 'Failed',
+        traceability_value='Passed' if result.traceability_verified else 'Failed',
         traceability_class='ra-pill-ok' if result.traceability_verified else 'ra-pill-warn',
         skills_value=f'{result.word_count} words',
         third_label='Words',
@@ -325,8 +335,9 @@ def format_cover_letter_markdown(result: CoverLetterResult, page_size: str) -> s
     '''Build a PII-safe Markdown audit for a generated cover letter.'''
     page_badge = f'{result.pdf_page_count} page' + ('s' if result.pdf_page_count != 1 else '')
     lines = [
+        REVIEW_NOTICE, '',
         f'- **PDF Output:** `{page_badge}` ({page_size})',
-        f'- **Traceability Verified:** `{result.traceability_verified}`',
+        f'- **Citation checks passed:** `{result.traceability_verified}`',
         f'- **Word Count:** `{result.word_count}`',
         f'- **Model / Prompt:** `{result.model}` (`v{result.prompt_version}`)',
         f'- **Master Resume Cache:** `{"cache hit" if result.cache_hit else "re-extracted"}` (`{result.master_sha256[:12]}`)',
