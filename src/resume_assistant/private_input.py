@@ -130,3 +130,8 @@ def read_artifact_text(
         return data.decode('utf-8')
     except UnicodeDecodeError:
         raise PrivateInputError(f'{label} file is not valid UTF-8 text.') from None
+
+
+def read_local_bytes(path, *, label: str, missing_error=PrivateInputError) -> tuple[str, bytes]:
+    """Use the same stable capture for job input and publication envelopes."""
+    return _read_local_bytes(path, label=label, missing_error=missing_error)

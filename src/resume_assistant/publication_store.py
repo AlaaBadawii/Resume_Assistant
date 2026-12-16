@@ -9,8 +9,7 @@ replacement at the --output address is the sole publication commit point.
 import hashlib
 import json
 import os
-import secrets
-import stat
+import re
 from pathlib import Path
 from typing import Any
 
@@ -20,7 +19,7 @@ from resume_assistant.models import (
     DocumentSnapshot,
     SCHEMA_VERSION,
 )
-from resume_assistant.private_output import normalize_output_path
+from resume_assistant.private_output import PrivateOutput, PrivateOutputError, normalize_output_path
 from resume_assistant.publication import (
     ArtifactEntry,
     GenerationEnvelope,
@@ -63,6 +62,8 @@ def resolve_bundle_key(project_root: Path, manifest_address: Path) -> str:
 
 
 def generation_store_path(project_root: Path, bundle_key: str) -> Path:
+    if not re.fullmatch('[a-f0-9]{64}', bundle_key):
+        raise PublicationError('Invalid bundle key.')
     return (
         Path(os.path.abspath(project_root))
         / 'data'
@@ -76,81 +77,31 @@ def generation_store_path(project_root: Path, bundle_key: str) -> Path:
 def generation_dir_path(
     project_root: Path, bundle_key: str, generation_id: str
 ) -> Path:
+    if not re.fullmatch('[A-Za-z0-9][A-Za-z0-9_-]{0,63}', generation_id):
+        raise PublicationError('Invalid generation identifier.')
     return generation_store_path(project_root, bundle_key) / GENERATIONS_DIR_NAME / generation_id
-
-
-def _open_directory_flags() -> int:
-    return os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | getattr(os, 'O_CLOEXEC', 0)
-
-
-def _write_file_flags() -> int:
-    return (
-        os.O_WRONLY
-        | os.O_CREAT
-        | os.O_EXCL
-        | os.O_NOFOLLOW
-        | getattr(os, 'O_CLOEXEC', 0)
-    )
-
-
-def _ensure_private_processed_dir(project_root: Path) -> None:
-    '''Create data/private/processed/.extractions with pinned no-follow handles.'''
-    root = Path(os.path.abspath(project_root))
-    flags = _open_directory_flags()
-    root_fd = os.open(str(root), flags)
-    fds_to_close = [root_fd]
-    try:
-        components = ('data', 'private', 'processed', EXTRACTIONS_DIR_NAME)
-        parent_fd = root_fd
-        for component in components:
-            try:
-                os.mkdir(component, mode=0o700, dir_fd=parent_fd)
-            except FileExistsError:
-                pass
-            child_fd = os.open(component, flags, dir_fd=parent_fd)
-            fds_to_close.append(child_fd)
-            current = os.stat(component, dir_fd=parent_fd, follow_symlinks=False)
-            pinned = os.fstat(child_fd)
-            if not stat.S_ISDIR(current.st_mode):
-                raise PublicationError(
-                    'Private output directory chain is not a directory.'
-                )
-            if (current.st_dev, current.st_ino) != (pinned.st_dev, pinned.st_ino):
-                raise PublicationError(
-                    'Private output directory identity changed during creation.'
-                )
-            parent_fd = child_fd
-    finally:
-        for fd in fds_to_close:
-            try:
-                os.close(fd)
-            except OSError:
-                pass
 
 
 def reserve_generation(
     project_root: Path, bundle_key: str, generation_id: str
-) -> Path:
-    '''Exclusively reserve a generation directory. Never overwrites existing.'''
-    _ensure_private_processed_dir(project_root)
-    store = generation_store_path(project_root, bundle_key)
+) -> tuple[Path, tuple[int, int]]:
+    target = generation_dir_path(project_root, bundle_key, generation_id)
     try:
-        store.mkdir(mode=0o700, exist_ok=True)
-    except FileExistsError:
-        if not store.is_dir():
-            raise PublicationError('Bundle store path is not a directory.') from None
-    generations = store / GENERATIONS_DIR_NAME
+        with PrivateOutput(project_root, target) as reservation:
+            return target, reservation.reserve_directory()
+    except (PrivateOutputError, OSError):
+        raise PublicationError('Cannot reserve a fresh private generation.') from None
+
+
+def _read_envelope(path: Path) -> bytes:
     try:
-        generations.mkdir(mode=0o700, exist_ok=True)
-    except FileExistsError:
-        if not generations.is_dir():
-            raise PublicationError('Generations path is not a directory.') from None
-    target = generations / generation_id
-    try:
-        target.mkdir(mode=0o700)
-    except FileExistsError:
-        raise PublicationError('Generation directory already exists.') from None
-    return target
+        return private_input.read_local_bytes(
+            path, label='Publication artifact', missing_error=private_input.PrivateInputMissingError,
+        )[1]
+    except private_input.PrivateInputMissingError:
+        raise PublicationError('Candidate evidence artifact input file could not be found.') from None
+    except private_input.PrivateInputError:
+        raise PublicationError('Committed artifact missing or unsafe.') from None
 
 
 def _serialize_envelope(
@@ -172,6 +123,8 @@ def _serialize_envelope(
 def write_artifact_envelope(
     generation_dir: Path,
     *,
+    project_root: Path,
+    identity: tuple[int, int],
     kind: str,
     payload_schema_version: str,
     payload: dict[str, Any],
@@ -195,48 +148,13 @@ def write_artifact_envelope(
     sha256 = hashlib.sha256(payload_bytes).hexdigest()
     byte_length = len(payload_bytes)
 
-    dir_fd = os.open(str(generation_dir), _open_directory_flags())
-    try:
-        fd = None
-        temporary_name = None
-        try:
-            for _ in range(32):
-                candidate = f'.resume-assistant-{secrets.token_hex(16)}.tmp'
-                try:
-                    fd = os.open(
-                        candidate,
-                        _write_file_flags(),
-                        0o600,
-                        dir_fd=dir_fd,
-                    )
-                    break
-                except FileExistsError:
-                    continue
-            if fd is None:
-                raise OSError('Could not create an exclusive artifact temporary file.')
-            temporary_name = candidate
-            handle = os.fdopen(fd, 'w', encoding='utf-8')
-            fd = None
-            with handle:
-                handle.write(payload_json)
-            os.replace(
-                temporary_name, artifact_name,
-                src_dir_fd=dir_fd, dst_dir_fd=dir_fd,
-            )
-            temporary_name = None
-        finally:
-            if fd is not None:
-                os.close(fd)
-            if temporary_name is not None:
-                try:
-                    os.unlink(temporary_name, dir_fd=dir_fd)
-                except FileNotFoundError:
-                    pass
-    finally:
-        os.close(dir_fd)
-
-    # Read back and verify exact bytes.
-    written = (generation_dir / artifact_name).read_bytes()
+    path = generation_dir / artifact_name
+    with PrivateOutput(project_root, path, create_parents=False) as target:
+        if target.parent_identity() != identity:
+            raise PublicationError('Reserved generation changed.')
+        target.write_json(payload_json)
+        written = _read_envelope(path)
+        target.ensure_current()
     if written != payload_bytes:
         raise PublicationError('Artifact envelope write verification failed.')
     if hashlib.sha256(written).hexdigest() != sha256:
@@ -249,58 +167,6 @@ def write_artifact_envelope(
         sha256=sha256,
         byte_length=byte_length,
     )
-
-
-def write_manifest(
-    project_root: Path,
-    manifest_address: Path,
-    manifest: PublicationManifest,
-) -> None:
-    '''Atomically replace the manifest at --output address.'''
-    manifest_path = normalize_output_path(project_root, manifest_address)
-    parent = manifest_path.parent
-    parent_fd = os.open(str(parent), _open_directory_flags())
-    try:
-        manifest_json = manifest.model_dump_json(indent=2, warnings='error')
-        manifest_bytes = manifest_json.encode('utf-8')
-
-        fd = None
-        temporary_name = None
-        try:
-            for _ in range(32):
-                candidate = f'.resume-assistant-{secrets.token_hex(16)}.tmp'
-                try:
-                    fd = os.open(
-                        candidate,
-                        _write_file_flags(),
-                        0o600,
-                        dir_fd=parent_fd,
-                    )
-                    break
-                except FileExistsError:
-                    continue
-            if fd is None:
-                raise OSError('Could not create an exclusive manifest temporary file.')
-            temporary_name = candidate
-            handle = os.fdopen(fd, 'w', encoding='utf-8')
-            fd = None
-            with handle:
-                handle.write(manifest_json)
-            os.replace(
-                temporary_name, manifest_path.name,
-                src_dir_fd=parent_fd, dst_dir_fd=parent_fd,
-            )
-            temporary_name = None
-        finally:
-            if fd is not None:
-                os.close(fd)
-            if temporary_name is not None:
-                try:
-                    os.unlink(temporary_name, dir_fd=parent_fd)
-                except FileNotFoundError:
-                    pass
-    finally:
-        os.close(parent_fd)
 
 
 def read_manifest(project_root: Path, manifest_address: Path) -> PublicationManifest:
@@ -334,13 +200,17 @@ def read_generation_artifacts(
     managed generation; publication failure before the manifest commit leaves
     no committed generation to read, so there is no optional snapshot path.
     '''
+    if (manifest.format_version != PUBLICATION_FORMAT_VERSION
+            or manifest.generation_id != generation_id or manifest.bundle_key != bundle_key):
+        raise PublicationError('Manifest version or generation binding is invalid.')
+    for kind, entry in (('snapshot', manifest.snapshot), ('catalog', manifest.catalog)):
+        if entry.kind != kind or entry.payload_schema_version != SCHEMA_VERSION:
+            raise PublicationError('Manifest artifact kind or schema version is invalid.')
     gen_dir = generation_dir_path(project_root, bundle_key, generation_id)
     snapshot_path = gen_dir / 'snapshot.json'
     catalog_path = gen_dir / 'catalog.json'
 
-    if not catalog_path.exists():
-        raise PublicationError('Committed catalog artifact is missing.')
-    catalog_bytes = catalog_path.read_bytes()
+    catalog_bytes = _read_envelope(catalog_path)
     catalog_entry = manifest.catalog
 
     if len(catalog_bytes) != catalog_entry.byte_length:
@@ -363,9 +233,7 @@ def read_generation_artifacts(
         json.dumps(catalog_envelope.payload), strict=True
     )
 
-    if not snapshot_path.exists():
-        raise PublicationError('Committed snapshot artifact is missing.')
-    snapshot_bytes = snapshot_path.read_bytes()
+    snapshot_bytes = _read_envelope(snapshot_path)
     snapshot_entry = manifest.snapshot
 
     if len(snapshot_bytes) != snapshot_entry.byte_length:
@@ -394,4 +262,7 @@ def read_generation_artifacts(
     if manifest.snapshot.relative_path != f'generations/{generation_id}/snapshot.json':
         raise PublicationError('Manifest snapshot path disagrees with committed generation.')
 
+    if (manifest.source_sha256 != snapshot.source_sha256
+            or manifest.source_filename != snapshot.source_filename):
+        raise PublicationError('Manifest source metadata disagrees with snapshot.')
     return snapshot, catalog

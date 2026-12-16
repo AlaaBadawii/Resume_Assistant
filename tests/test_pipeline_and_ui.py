@@ -14,6 +14,7 @@ from unittest.mock import patch
 
 import gradio as gr
 import pytest
+from tests.fixtures.builders import writer_pdf
 from docx import Document
 
 import main as app_main
@@ -156,11 +157,7 @@ class EndToEndOfflineTransport:
 
 def _fake_pdf_writer(page_count: int = 1):
     def _writer(resume, output_path: Path, *, page_size: str = 'LETTER', docx_path=None, converter_bin=None):
-        page_objs = b'\n'.join(
-            f'{i + 1} 0 obj << /Type /Page >> endobj'.encode('ascii')
-            for i in range(page_count)
-        )
-        pdf_payload = b'%PDF-1.4\n' + page_objs + b'\n%%EOF\n'
+        pdf_payload = writer_pdf(page_count)
         docx_renderer._write_atomic_private_bytes(Path(output_path), pdf_payload)
         return Path(output_path)
 
@@ -285,6 +282,10 @@ def test_pipeline_end_to_end_cache_reuse_force_extract_permissions_and_503_retry
             project_root=tmp_path,
         )
 
+    kept, total = result1.retained_components
+    assert 0 <= kept <= total and total > 0
+    audit = ui_module.format_result_markdown(result1, 'A4')
+    assert f'retains {kept} of {total}' in audit and 'full catalog requirements' in audit
     assert result1.cache_hit is False
     assert result1.traceability_verified is True
     assert result1.pdf_page_count == 1
@@ -536,7 +537,7 @@ def test_first_gradio_click_exports_named_private_downloads(tmp_path, monkeypatc
         conversions.append(source)
         outdir = Path(command[command.index('--outdir') + 1])
         count = 2 if len(conversions) == 1 else 1
-        (outdir / source.with_suffix('.pdf').name).write_bytes(b'%PDF-1.4\n' + b'/Type /Page\n' * count)
+        (outdir / source.with_suffix('.pdf').name).write_bytes(writer_pdf(count))
         return subprocess.CompletedProcess(command, 0)
 
     monkeypatch.setattr(docx_renderer, 'find_pdf_converter', lambda *args: 'offline-writer')
@@ -769,7 +770,10 @@ def test_gradio_ui_build_handlers_and_loopback_launch(tmp_path, caplog):
     assert '1 / 1 (A4)' in ok_kpi
     assert 'tier 1' in ok_kpi
     assert 'ra-pill-ok' in ok_kpi
-    assert 'Verified' in ok_kpi
+    assert 'Passed' in ok_kpi
+    for message in (ok_kpi, ok_audit):
+        assert 'Human review required' in message and 'final layout' in message
+        assert 'do not verify' in message
     assert '`True`' in ok_audit
     assert 'Python APIs' in ok_audit
     assert 'GraphQL schema design' in ok_audit
@@ -800,7 +804,7 @@ def test_gradio_ui_build_handlers_and_loopback_launch(tmp_path, caplog):
     )
     low_match_markdown = ui_module.format_result_markdown(low_match, 'A4')
     assert '**Low Direct Match:**' in low_match_markdown
-    assert 'does not claim unsupported JD skills' in low_match_markdown
+    assert 'remove unsupported JD claims' in low_match_markdown
     high_match_markdown = ui_module.format_result_markdown(
         SimpleNamespace(**{**low_match.__dict__, 'supported_count': 2, 'gap_count': 1}),
         'A4',
@@ -907,3 +911,54 @@ def test_build_theme_matches_gradio_builtin_comparison():
         for built_in_theme in gr_utils.BUILT_IN_THEMES.values()
     )
     assert is_custom_theme is True
+
+
+def test_concurrent_private_run_reservations(tmp_path):
+    from concurrent.futures import ThreadPoolExecutor
+
+    processed = tmp_path / 'data/private/processed'
+    allocate = pipeline_module._allocate_run_dir
+    with ThreadPoolExecutor(4) as pool:
+        paths = list(pool.map(lambda _: allocate(processed, 'role', stamp='fixed'), range(8)))
+    assert len(set(paths)) == 8
+    assert all(stat.S_IMODE(p.stat().st_mode) == 0o700 for p in paths)
+    retained = allocate(processed, 'refined', stamp='fixed')
+    (paths[0] / 'marker').write_text('ok')
+    moved = allocate(processed, 'refined', previous=paths[0], stamp='fixed')
+    assert moved.name == 'fixed_refined_2' and (moved / 'marker').read_text() == 'ok'
+    assert not paths[0].exists() and not list(retained.iterdir())
+    runs = processed / 'runs'
+    outside = tmp_path / 'outside'
+    runs.rename(outside)
+    outside.chmod(0o750)
+    runs.symlink_to(outside)
+    with pytest.raises(ValueError):
+        allocate(processed, 'unsafe')
+    assert stat.S_IMODE(outside.stat().st_mode) == 0o750
+
+
+def test_overlapping_pipeline_roots(tmp_path, monkeypatch):
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Barrier
+
+    default = cli_module.PROJECT_ROOT
+    barrier = Barrier(2)
+    roots = [tmp_path / 'one', tmp_path / 'two']
+    for root in roots:
+        root.mkdir()
+    observed = []
+
+    def fail(*args, root, **kwargs):
+        barrier.wait(timeout=10)
+        observed.append((root, cli_module.PROJECT_ROOT))
+        raise RuntimeError('fixture')
+
+    monkeypatch.setattr(pipeline_module, '_prepare_pipeline', fail)
+    with ThreadPoolExecutor(2) as pool:
+        tasks = [pool.submit(fn, JOB_TEXT, project_root=root) for fn, root in zip(
+            (pipeline_module.run_resume_pipeline, pipeline_module.run_cover_letter_pipeline), roots)]
+        for task in tasks:
+            with pytest.raises(pipeline_module.PipelineStageError):
+                task.result(timeout=15)
+    assert sorted(observed) == [(root, default) for root in roots]
+    assert cli_module.PROJECT_ROOT == default

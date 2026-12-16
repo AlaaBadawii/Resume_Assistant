@@ -43,7 +43,7 @@ class PublicationManifest(BaseModel):
     model_config = ConfigDict(extra='forbid', frozen=True)
 
     format: Literal[MANIFEST_FORMAT_KIND] = MANIFEST_FORMAT_KIND
-    format_version: str = PUBLICATION_FORMAT_VERSION
+    format_version: Literal[PUBLICATION_FORMAT_VERSION] = PUBLICATION_FORMAT_VERSION
     bundle_key: str = Field(min_length=1)
     generation_id: str = Field(min_length=1)
     evidence_output_selector: str = Field(min_length=1)
@@ -64,7 +64,7 @@ class GenerationEnvelope(BaseModel):
     model_config = ConfigDict(extra='forbid', frozen=True)
 
     format: Literal[ENVELOPE_FORMAT_KIND] = ENVELOPE_FORMAT_KIND
-    format_version: str = PUBLICATION_FORMAT_VERSION
+    format_version: Literal[PUBLICATION_FORMAT_VERSION] = PUBLICATION_FORMAT_VERSION
     generation_id: str = Field(min_length=1, pattern=r'^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$')
     artifact_kind: Literal['snapshot', 'catalog']
     payload_schema_version: str

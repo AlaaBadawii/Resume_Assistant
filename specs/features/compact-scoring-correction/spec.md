@@ -1,9 +1,9 @@
 # Compact scoring correction
 
-Status IMPLEMENTED — AWAITING LOCAL REVIEW (2026-12-10); see executed [validation](validation.md). Parent M1, follow-up to accepted and
+Status **AWAITING FINAL ACCEPTANCE** at [af30936](https://github.com/AlaaBadawii/Resume_Assistant/commit/af30936f7d78781ee4a0fa640cdfa4fc621e6a0f) (verified 2026-12-12). See executed [validation](validation.md). Parent M1, follow-up to accepted and
 integrated evidence-selection-remediation. See [requirements](requirements.md)
 and [validation](validation.md). No sequence override is required: governance and
-the inherited implementation are now accepted and integrated; Finding 01 remains.
+the inherited implementation are accepted and integrated. The owner reports independent APPROVE WITH NON-BLOCKING OBSERVATIONS for af30936. Earlier handoff acceptance was recorded while review was pending. Explicit final feature acceptance is unconfirmed. The earlier audit inferred acceptance from these separate events; this clarification supersedes that inference. Final acceptance, separate merge authorization and verified integration remain pending. The pinned review link and observation details remain outstanding. Earlier checkpoint text below retains its historical scope.
 
 Branch `feature/compact-scoring-correction-spec`; baseline `279a0aae8215bad1468bcd52b7618fc70961ad3d`,
 verified remote main after [PR #2](https://github.com/AlaaBadawii/Resume_Assistant/pull/2).
@@ -11,7 +11,7 @@ The baseline tree equals accepted 52f361c. Unsafe local main c26b020 and origina
 feature 8671b71 are excluded from its ancestry. All inherited application changes
 are accepted within the owner's exact 52f361c scope, with recorded limitations.
 
-## Implementation checkpoint
+## Implementation checkpoint — 2026-12-10
 
 The owner approved the full package and local-only private reevaluations on
 2026-12-10. Implementation branch `feature/compact-scoring-correction` starts at

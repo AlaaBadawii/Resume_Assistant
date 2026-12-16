@@ -9,7 +9,6 @@ never silently discarded.
 '''
 
 import hashlib
-from typing import Optional
 
 from resume_assistant import models
 from resume_assistant.models import (
@@ -134,6 +133,7 @@ def validate_publication_pair(
     if snapshot.source_filename != catalog.source_document.filename:
         raise PublicationError('Snapshot and catalog source filenames disagree.')
 
+    validate_snapshot_structure(snapshot)
     completeness = catalog.extraction_completeness
     if completeness.sections_detected != len(snapshot.sections):
         raise PublicationError(
@@ -192,138 +192,67 @@ def _validate_evidence_records(
 ) -> None:
     '''Validate every evidence record against the snapshot source.'''
     source_sha256 = snapshot.source_sha256
-    blocks_by_index = {block.index: block for block in snapshot.blocks}
+    expected = {}
 
-    expected_ids: set[str] = set()
+    def register(identifier, location, text, context=None):
+        if identifier in expected:
+            raise PublicationError('Ambiguous source identity.')
+        expected[identifier] = location, text, context
+
+    def visit(table, owner, ancestors=None):
+        if table.index in tables:
+            raise PublicationError('Duplicate table index.')
+        tables.add(table.index)
+        for row_index, row in enumerate(table.rows):
+            texts = [cell.text or '' for cell in row]
+            cells = []
+            for column, cell in enumerate(row):
+                if texts[column].strip():
+                    cells.append(models.TableCellSource(
+                        table_index=table.index, row_index=row_index, cell_index=column,
+                        nested_table_path=ancestors,
+                        paragraph_positions=[i for i, paragraph in enumerate(cell.paragraphs)
+                                             if (paragraph.text or '').strip()],
+                    ))
+                for nested in cell.nested_tables:
+                    visit(nested, owner, [*(ancestors or []), table.index, row_index, column])
+            if cells:
+                register(
+                    _evidence_id_table_row(source_sha256, table.index, row_index),
+                    models.SourceLocation(body_block_index=owner, table_index=table.index,
+                                          row_index=row_index, nested_table_path=ancestors),
+                    '\n'.join(t for t in texts if t.strip()),
+                    models.TableEvidenceContext(
+                        table_index=table.index, row_index=row_index,
+                        column_count=table.column_count, cell_texts=texts,
+                        nested_table_path=ancestors, cell_sources=cells,
+                    ),
+                )
+
+    tables = set()
     for block in snapshot.blocks:
-        if block.paragraph is not None and (block.paragraph.text or '').strip():
-            expected_ids.add(
-                _evidence_id_paragraph(source_sha256, block.index, block.paragraph.index)
+        paragraph = block.paragraph
+        if paragraph is not None and (paragraph.text or '').strip():
+            register(
+                _evidence_id_paragraph(source_sha256, block.index, paragraph.index),
+                models.SourceLocation(body_block_index=block.index, paragraph_index=paragraph.index),
+                paragraph.text,
             )
         if block.table is not None:
-            for row_index in range(block.table.row_count):
-                row = block.table.rows[row_index]
-                meaningful = [
-                    (cell.text or '')
-                    for cell in row
-                    if (cell.text or '').strip()
-                ]
-                if meaningful:
-                    expected_ids.add(
-                        _evidence_id_table_row(source_sha256, block.table.index, row_index)
-                    )
-                for cell in row:
-                    for nested in cell.nested_tables:
-                        _collect_nested_row_ids(
-                            source_sha256, nested, expected_ids
-                        )
+            visit(block.table, block.index)
 
-    seen_ids: dict[str, EvidenceRecord] = {}
     for record in catalog.evidence_records:
-        previous = seen_ids.get(record.evidence_id)
-        if previous is not None and previous.model_dump() != record.model_dump():
-            raise PublicationError('Conflicting evidence records share one identifier.')
-        seen_ids[record.evidence_id] = record
-
-        if record.evidence_id not in expected_ids:
-            raise PublicationError('Evidence record identifier does not match any source location.')
-        if record.source_sha256 != source_sha256:
-            raise PublicationError('Evidence record source hash disagrees with snapshot source hash.')
-        if record.source_document != snapshot.source_filename:
-            raise PublicationError('Evidence record source document disagrees with snapshot source filename.')
-
-        _validate_record_text(snapshot, blocks_by_index, record)
-
-    missing = expected_ids - set(seen_ids.keys())
-    if missing:
+        if record.evidence_id not in expected:
+            raise PublicationError('Duplicate or unknown evidence record identifier.')
+        location, text, context = expected.pop(record.evidence_id)
+        if (record.source_sha256 != source_sha256
+                or record.source_document != snapshot.source_filename
+                or record.source_location != location or record.table_context != context):
+            raise PublicationError('Evidence record provenance disagrees with snapshot.')
+        if record.original_content != text:
+            raise PublicationError('Evidence record text disagrees with snapshot.')
+    if expected:
         raise PublicationError('Snapshot content has no matching evidence record.')
-
-
-def _collect_nested_row_ids(
-    source_sha256: str, table: TableBlock, expected_ids: set[str]
-) -> None:
-    for row_index in range(table.row_count):
-        row = table.rows[row_index]
-        meaningful = [
-            (cell.text or '')
-            for cell in row
-            if (cell.text or '').strip()
-        ]
-        if meaningful:
-            expected_ids.add(
-                _evidence_id_table_row(source_sha256, table.index, row_index)
-            )
-        for cell in row:
-            for nested in cell.nested_tables:
-                _collect_nested_row_ids(source_sha256, nested, expected_ids)
-
-
-def _validate_record_text(
-    snapshot: DocumentSnapshot,
-    blocks_by_index: dict[int, models.DocumentBlock],
-    record: EvidenceRecord,
-) -> None:
-    location = record.source_location
-    if location is None:
-        raise PublicationError('Evidence record has no source location.')
-
-    block = blocks_by_index.get(location.body_block_index)
-    if block is None:
-        raise PublicationError('Evidence record references a missing block.')
-
-    if block.type == 'paragraph':
-        if block.paragraph is None:
-            raise PublicationError('Paragraph block has no paragraph payload.')
-        expected_text = block.paragraph.text or ''
-        if record.original_content != expected_text:
-            raise PublicationError('Evidence record text disagrees with snapshot paragraph.')
-    elif block.type == 'table':
-        table = _find_table_by_index(snapshot, location.table_index)
-        if table is None:
-            raise PublicationError('Evidence record references a missing table.')
-        if location.row_index is None or location.row_index >= len(table.rows):
-            raise PublicationError('Evidence record references a missing table row.')
-        row = table.rows[location.row_index]
-        cell_texts = [(cell.text or '') for cell in row]
-        meaningful = [t for t in cell_texts if t.strip()]
-        expected_text = '\n'.join(meaningful)
-        if record.original_content != expected_text:
-            raise PublicationError('Evidence record text disagrees with snapshot table row.')
-        if record.table_context is not None:
-            ctx = record.table_context
-            if ctx.table_index != location.table_index:
-                raise PublicationError('Table context table index disagrees with source location.')
-            if ctx.row_index != location.row_index:
-                raise PublicationError('Table context row index disagrees with source location.')
-            if ctx.column_count != table.column_count:
-                raise PublicationError('Table context column count disagrees with table.')
-            if ctx.cell_texts != cell_texts:
-                raise PublicationError('Table context cell texts disagree with table row cells.')
-    else:
-        raise PublicationError('Evidence record references an unknown block type.')
-
-
-def _find_table_by_index(
-    snapshot: DocumentSnapshot, table_index: int
-) -> Optional[TableBlock]:
-    for block in snapshot.blocks:
-        if block.type == 'table' and block.table is not None:
-            found = _find_table_in_nested(block.table, table_index)
-            if found is not None:
-                return found
-    return None
-
-
-def _find_table_in_nested(table: TableBlock, target_index: int) -> Optional[TableBlock]:
-    if table.index == target_index:
-        return table
-    for row in table.rows:
-        for cell in row:
-            for nested in cell.nested_tables:
-                found = _find_table_in_nested(nested, target_index)
-                if found is not None:
-                    return found
-    return None
 
 
 def _validate_section_references(

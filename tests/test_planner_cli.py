@@ -4,6 +4,7 @@ import errno
 import hashlib
 import io
 import json
+import os
 import stat
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
@@ -818,18 +819,18 @@ def test_sa_r01_missing_generation_input_during_read_is_controlled(tmp_path, mon
     protected = [*paths.values(), generation / 'catalog.json', generation / 'snapshot.json']
     before = {path: path.read_bytes() for path in protected}
     missing = generation / f'{artifact}.json'
-    real_read_bytes = Path.read_bytes
+    real_open = os.open
     reached = []
 
-    def missing_at_open(path):
-        if path == missing:
-            # The store's existence check has succeeded; simulate disappearance
-            # at the actual input read without changing the fixture's bytes.
-            reached.append(path)
-            raise FileNotFoundError(errno.ENOENT, 'SYNTHETIC_PRIVATE_READ_FAILURE', str(path))
-        return real_read_bytes(path)
+    def missing_at_open(path, *args, **kwargs):
+        # Simulate loss between no-follow stat and descriptor-relative open.
+        if path == missing.name and kwargs.get('dir_fd') is not None:
+            reached.append(missing)
+            raise FileNotFoundError(errno.ENOENT, 'SYNTHETIC_PRIVATE_READ_FAILURE', str(missing))
+        return real_open(path, *args, **kwargs)
 
-    with patch.object(Path, 'read_bytes', missing_at_open), \
+    monkeypatch.setattr(os, 'supports_dir_fd', os.supports_dir_fd | {missing_at_open})
+    with patch.object(os, 'open', missing_at_open), \
             patch.object(cli_module.PrivateOutput, 'write_json') as write_json:
         assert _run(_plan_argv(paths), tmp_path, monkeypatch, capsys) == 2
     captured = capsys.readouterr()

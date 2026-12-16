@@ -1,3 +1,84 @@
+## a10 · phase-a-readiness-review · LOCAL TECHNICALLY VERIFIED
+
+See specs/features/phase-a-readiness-review/validation.md. Next owner review and restricted B1 decision.
+
+## Phase B · prepared only, execution blocked
+
+[Authorization and evaluation record](phase-a-readiness-review/phase-b.md)
+
+- B1 [current-source-regeneration](current-source-regeneration/spec.md) · A10, owner decision on acceptance/integration prerequisites, A2/A3 publication regressions
+- B2 [compact-document-usability](compact-document-usability/spec.md) · B1 accepted, A7 and A9 export checks
+- B3 [workflow-cache-acceptance](workflow-cache-acceptance/spec.md) · B2 accepted and A4/A8 concurrency, corruption and reuse checks
+- B4a [resume-quality-evaluation](resume-quality-evaluation/spec.md) · B1–B3 accepted and A5 grounding and repair checks
+- B4b [letter-quality-evaluation](letter-quality-evaluation/spec.md) · B1–B3 accepted and A5 letter projection and validation checks, independent of B4a
+- B5 [personal-use-pilot](personal-use-pilot/spec.md) · B4a and B4b accepted, B3 workflow checks and owner confirmation of targets
+- B6 [personal-readiness-closeout](personal-readiness-closeout/spec.md) · B5 completed, B1–B5 records available and A10 evidence current
+
+Earlier status entries follow in reverse order.
+
+## a9 · synthetic-document-usability · LOCAL TECHNICALLY VERIFIED
+
+See specs/features/synthetic-document-usability/validation.md. Next A10.
+
+## a8 · synthetic-workflow-validation · LOCAL TECHNICALLY VERIFIED
+
+See specs/features/synthetic-workflow-validation/validation.md. Next A9.
+
+## a7 · export-validity-validation · LOCAL TECHNICALLY VERIFIED
+
+See specs/features/export-validity-validation/validation.md. Next A8.
+
+## a6 · review-status-disclosure · LOCAL TECHNICALLY VERIFIED
+
+See specs/features/review-status-disclosure/validation.md. Next A7.
+
+## a5 · generation-reliability-review · LOCAL TECHNICALLY VERIFIED
+
+See specs/features/generation-reliability-review/validation.md. Next A6.
+
+## a4 · workflow-run-isolation · LOCAL TECHNICALLY VERIFIED
+
+See specs/features/workflow-run-isolation/validation.md. Next A5.
+
+## a3 · publication-integrity-validation · LOCAL TECHNICALLY VERIFIED
+
+See specs/features/publication-integrity-validation/validation.md. Next A4.
+
+## a2 · publication-boundary-hardening · LOCAL TECHNICALLY VERIFIED
+
+See specs/features/publication-boundary-hardening/validation.md. Next A3.
+
+## Current authority · December 16 Phase A continuation
+
+Compact scoring 2.1.1 was accepted and integrated via PR #4. The owner
+authorized charter v1 through A10, F01–07, sequential local checkpoints,
+bounded independent review and synthetic Phase B preparation. No private
+execution, live services, publication or final acceptance. Earlier narrower
+authorizations and stopping points below are historical. F03/F04 passed
+independent review. AC5e corrects the F05 deletion gap. Stage one review
+completed. A0 and A1 are locally technically verified. A2 is next.
+
+## F05 · A0 portability correction
+
+[Portable recovery](mission-checkpoint-setup/spec.md) is IMPLEMENTED — AWAITING LOCAL REVIEW.
+The owner selected F05 after recovery v2. Independent F03–F05 review remains pending.
+
+## Post-merge A0 recovery correction · 2026-12-16
+
+PR #4 integrated the accepted correction. [A0 F03 and F04](mission-checkpoint-setup/validation.md)
+are IMPLEMENTED — AWAITING LOCAL REVIEW on the equivalent original baseline.
+The owner selected this correction after A1. Prior entries below retain their
+historical scope. A1 inputs are unchanged. No further execution authorized.
+
+A1 implemented for local review. See [results](verification-reproducibility/validation.md). A2 requires owner authorization.
+
+## December 16 A1 owner decision
+M0/M1 A1 [verification-reproducibility](verification-reproducibility/spec.md) — A0 accepted locally. A1 only authorized with package and local dependency exceptions. Independent review deferred. A2 onward excluded.
+
+## 2026-12-16 mission exception
+M0 A0 [mission-checkpoint-setup](mission-checkpoint-setup/spec.md) uses af30936
+as a local prerequisite only. Implemented for local review. A1–A10 excluded.
+
 # Authoritative feature index
 
 This index owns current feature navigation and stage/blocker information.
@@ -25,13 +106,12 @@ application changes; PR #2 integrated that exact tree at 279a0aa. This supersede
 pending acceptance descriptions below for code present in that tree, while all
 findings and limitations remain open. Earlier scope exclusions are historical.
 Governance packages and application implementation are INTEGRATED; Finding 01
-is unresolved pending correction review. Baseline acceptance did not itself
+has a published correction at af30936 awaiting explicit final acceptance. Baseline acceptance did not itself
 authorize a correction; the follow-up approval and current stage are below.
 
 Next: [compact-scoring-correction](compact-scoring-correction/spec.md), parent M1,
-follow-up to evidence-selection-remediation; IMPLEMENTED — AWAITING LOCAL REVIEW.
-Depends on accepted/integrated current baseline (satisfied). Scoring, policy identity and local-only reevaluations approved on 2026-12-10; review source and verification evidence before publication. M2 regeneration remains a later separate
-decision after scoring review.
+follow-up to evidence-selection-remediation; AWAITING FINAL ACCEPTANCE at [af30936](https://github.com/AlaaBadawii/Resume_Assistant/commit/af30936f7d78781ee4a0fa640cdfa4fc621e6a0f).
+Depends on accepted/integrated current baseline (satisfied). Scoring, policy identity and local-only reevaluations approved on 2026-12-10; the owner reports independent APPROVE WITH NON-BLOCKING OBSERVATIONS. The earlier handoff acceptance has no explicit final feature-acceptance scope after review. Final acceptance and separate merge authorization remain pending. The review link and observation details are outstanding evidence. M2 regeneration requires explicit authority after integration and the publication corrections identified by the audit.
 
 ## Active work and engineering records
 
@@ -53,14 +133,68 @@ entry package links the original approved plan/tasks and preserves them intact.
 
 ## Proposed later slices
 
+The [final autonomous execution charter](../engineering/autonomous-execution-charter.md)
+now proposes the execution order for autonomous-personal-readiness-1. It awaits
+one mission approval. If approved, its security-first Phase A checkpoint chain
+supersedes the audit's provisional order for this mission. Technical completion,
+final human acceptance and remote integration are tracked separately.
+
+| Additional charter feature | Parent | Proposed order | Acceptance boundary |
+|---|---|---|---|
+| mission-checkpoint-setup | M0 | A0 | Safe-source baseline, snapshot manifests and verified diff/resumption mechanism |
+| synthetic-workflow-validation | M3 | A8 after A7 export validity | Cold/cached and failure-path CLI/UI flow using synthetic sources and injected providers |
+| synthetic-document-usability | M3 | A9 after A8 | Inspect final synthetic DOCX/PDF sizes, legibility, clipping and overflow |
+| phase-a-readiness-review | M0–M4 engineering | A10 after A1–A9 | Cumulative technical review, full synthetic gate and explicit private-readiness blockers |
+
+These IDs are PLANNED under the proposed charter. Existing IDs are reused for
+A1 verification, A2 publication boundaries, A3 publication integrity, A4 workflow
+isolation, A5 generation reliability, A6 review disclosure and A7 export validity.
+Phase B preserves current-source-regeneration, compact-document-usability,
+workflow-cache-acceptance, separate resume/letter quality evaluation,
+personal-use-pilot and personal-readiness-closeout. Their restricted operations
+remain subject to separate authority. Within approved Phase A, reviewed local
+checkpoints can satisfy development dependencies under the explicit proposed
+exception, including the disclosed af30936 prerequisite awaiting final acceptance.
+The older rows below preserve the audit proposal and default integrated-dependency
+rules outside this named mission.
+
+The December 12 audit proposes the following additional engineering slices and
+revises dependency order for the existing product evaluations. All rows are
+PLANNED, awaiting complete packages and owner authority. Detailed acceptance
+boundaries and evidence are in the
+[audit sequence](../../docs/audits/2026-12-12-project-audit.md#milestones-and-remaining-sequence).
+
+| Stable ID | Parent | Order | Dependencies | Acceptance boundary |
+|---|---|---|---|---|
+| verification-reproducibility | M0/M1 | 1 | Integrated compact-scoring-correction | Portable fixtures, isolated runner and environment/evidence capture |
+| publication-boundary-hardening | M1 | 2 | verification-reproducibility | A01 full-entry confinement and clarified CLI alias handling |
+| publication-integrity-validation | M1 | 3 | publication-boundary-hardening | A02 supported versions and A03 snapshot-consistent provenance |
+| workflow-run-isolation | M3 | 4 | verification-reproducibility | A04 atomic private allocation and A05 concurrent root isolation |
+| review-status-disclosure | M3 | 5 | verification-reproducibility | A06 visible human review status and accurate support wording |
+| export-validity-validation | M3 | 6 | verification-reproducibility | A09 invalid/unknown PDF rejection and converter failure checks |
+| personal-readiness-closeout | M5 | 13 | Accepted personal-use-pilot | Repeat audit, residual-risk dispositions and owner readiness decision |
+
+Order 0 is integration of published af30936 after explicit final acceptance and
+separate merge authorization. Order 7 is
+current-source-regeneration after publication corrections and explicit canonical
+authority. Order 8 is compact-document-usability after current source and export
+validation. Order 9 is workflow-cache-acceptance after run isolation, review
+disclosure and usability. Order 10 is generation-reliability-review after workflow
+acceptance and publication integrity checks. Orders 11a/11b are separately
+authorized resume/letter quality evaluations after orders 7–10. Order 12 is
+personal-use-pilot after both evaluations and agreed measurement targets.
+Each dependent stage retains review/acceptance/integration gates. Historical
+privacy is a parallel owner-decision track with outgoing-history audits governing
+each publication. Existing proposed IDs below are retained.
+
 All rows below are PLANNED proposals within the roadmap, without implementation
 authorization. Generate full documents only when selected.
 
 | Stable proposed ID | Parent | Objective and acceptance boundary | Dependencies |
 |---|---|---|---|
-| current-source-regeneration | M2 | Publish fresh canonical processed evidence, preserve historical generations, demonstrate current-source downstream bindings | Accepted/integrated planner and explicit regeneration approval |
-| compact-document-usability | M3 | Review compact content and final DOCX/PDF readability with overflow and failure cases | M2 and local converter checks |
-| workflow-cache-acceptance | M3 | Accept cold/cached CLI and UI flow, errors, private downloads and export names | M2, compact usability |
+| current-source-regeneration | M2 | Publish fresh canonical processed evidence, preserve historical generations, demonstrate current-source downstream bindings | Integrated correction, publication-integrity-validation and explicit regeneration approval |
+| compact-document-usability | M3 | Review compact content and final DOCX/PDF readability with overflow and failure cases | M2 and export-validity-validation |
+| workflow-cache-acceptance | M3 | Accept cold/cached CLI and UI flow, errors, private downloads and export names | M2, compact usability, workflow-run-isolation and review-status-disclosure |
 | resume-quality-evaluation | M4 | Owner evaluates representative output claims, omissions and target-role alignment | M3 and explicit provider/data scope |
 | letter-quality-evaluation | M4 | Evaluate letter grounding, revisions, export and shared workflow | M3, separate letter authorization |
 | generation-reliability-review | M4 | Verify repair isolation, low-overlap handling and bounded failures | M3, synthetic gates first |

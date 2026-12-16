@@ -539,6 +539,11 @@ def test_cover_letter_cli_pdf_only_converts_synthetic_letter(tmp_path, prepared_
     ]) == 0
     assert len(transport.calls) == 1
     assert pdf.read_bytes().startswith(b'%PDF-') and pipeline_module._count_pdf_pages(pdf) == 1
+    broken = bytearray(pdf.read_bytes())
+    start = broken.index(b'stream\n') + len(b'stream\n')
+    broken[start:start + 2] = b'\0\0'
+    with pytest.raises(docx_renderer.PdfRenderError):
+        docx_renderer.pdf_page_count(bytes(broken))
     assert stat.S_IMODE(pdf.stat().st_mode) == 0o600
     assert not list(processed.glob('*.docx')) and not list(processed.glob('.*-pdf-*'))
     output = capsys.readouterr().out
@@ -605,7 +610,10 @@ def test_cover_letter_ui_handler_and_click_preserve_text(tmp_path, monkeypatch):
         JOB_TEXT, pipeline_fn=_ok_pipeline
     )
     assert '1 / 1 (A4)' in kpi
-    assert 'Verified' in kpi
+    assert 'Passed' in kpi
+    for message in (kpi, audit):
+        assert 'Human review required' in message and 'final layout' in message
+        assert 'do not verify' in message
     assert '240 words' in kpi
     assert '`True`' in audit
     assert text.startswith('Dear Hiring Team,')
@@ -651,3 +659,35 @@ def test_published_compact_preparation_is_not_reused_by_corrected_policy(tmp_pat
     assert not second.prepared_cache_reused and second.run_dir != first.run_dir
     assert third.prepared_cache_reused and third.run_dir == second.run_dir
     assert len(offline_project.calls) == 5  # New analysis for corrected policy, then same-policy reuse.
+
+
+def test_real_writer_workflow_and_corrupt_preparation(tmp_path, offline_project):
+    resume = ui_module.generate_resume_handler(JOB_TEXT, project_root=tmp_path)
+    assert len(offline_project.calls) == 2
+    letter = ui_module.generate_cover_letter_handler(JOB_TEXT, project_root=tmp_path)
+    assert len(offline_project.calls) == 3
+    paths = {}
+    for status, pdf_name, docx_name, audit, preview in (resume, letter):
+        assert 'Human review required' in status and 'Human review required' in audit
+        assert preview and pdf_name and docx_name
+        pdf, docx = Path(pdf_name), Path(docx_name)
+        assert pdf.stem == docx.stem and pdf.parent == docx.parent
+        assert pipeline_module._count_pdf_pages(pdf) > 0
+        assert Document(docx).paragraphs
+        for path in (pdf, docx):
+            assert path.is_relative_to(tmp_path / 'data/private/processed/runs')
+            assert stat.S_IMODE(path.stat().st_mode) == 0o600
+            paths[path] = path.read_bytes()
+    run = Path(resume[1]).parent
+    assert Path(letter[1]).parent == run and Path(letter[1]).stem.endswith('_Cover_Letter')
+    assert len(paths) == 4
+    (run / 'section_plan.json').write_text('{invalid')
+    rebuilt = ui_module.generate_cover_letter_handler(JOB_TEXT, project_root=tmp_path)
+    assert len(offline_project.calls) == 5
+    assert rebuilt[1] and Path(rebuilt[1]).parent != run
+    assert all(path.read_bytes() == data for path, data in paths.items())
+    for handler in (ui_module.generate_resume_handler, ui_module.generate_cover_letter_handler):
+        status, pdf, docx, audit, _ = handler(' ', project_root=tmp_path)
+        assert 'Blocked' in status and pdf is None and docx is None
+        assert str(tmp_path) not in audit
+    assert len(offline_project.calls) == 5

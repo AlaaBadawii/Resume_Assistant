@@ -9,6 +9,7 @@ through the pinned private-output boundary with mode 0600.
 import io
 import os
 import re
+import zlib
 import secrets
 import shutil
 import subprocess
@@ -798,10 +799,8 @@ def _write_atomic_private_bytes(target_path: Path, payload: bytes) -> None:
         fd = None
         with handle:
             handle.write(payload)
-        os.chmod(tmp_name, 0o600)
         os.replace(tmp_name, target_path)
         tmp_name = None
-        os.chmod(target_path, 0o600)
     finally:
         if fd is not None:
             os.close(fd)
@@ -810,6 +809,72 @@ def _write_atomic_private_bytes(target_path: Path, payload: bytes) -> None:
                 tmp_name.unlink()
             except FileNotFoundError:
                 pass
+
+
+def pdf_page_count(data: bytes) -> int:
+    """Check Writer's classic, flat page tree. Reject unknown layouts."""
+    def require(condition):
+        if not condition:
+            raise PdfRenderError('LibreOffice produced an invalid or indeterminate PDF.')
+
+    def number(pattern, source):
+        values = re.findall(pattern, source)
+        require(len(values) == 1 and len(values[0]) <= 10)
+        return int(values[0])
+
+    require(re.match(rb'%PDF-1\.[0-7]\s', data))
+    offset = number(rb'startxref\s+(\d+)\s+%%EOF\s*\Z', data)
+    table, separator, trailer = data[offset:].partition(b'trailer')
+    require(separator and table.startswith(b'xref'))
+    rows = table.splitlines()
+    size = number(rb'/Size\s+(\d+)\b', trailer)
+    require(len(rows) == size + 2 and size >= 4 and rows[1].split() == [b'0', str(size).encode()])
+    require(b'/Prev' not in trailer and b'/Encrypt' not in trailer)
+
+    def obj(index):
+        require(0 < index < size)
+        entry = rows[index + 2]
+        require(re.fullmatch(rb'\d{10} 00000 n *', entry))
+        start = int(entry[:10])
+        prefix = f'{index} 0 obj'.encode()
+        require(start < offset and data.startswith(prefix, start))
+        stop = data.find(b'endobj', start, offset)
+        require(stop > start)
+        return data[start + len(prefix):stop].strip()
+
+    catalog = obj(number(rb'/Root\s+(\d+)\s+0\s+R\b', trailer))
+    require(re.match(rb'<<\s*/Type\s*/Catalog\b', catalog))
+    parent = number(rb'/Pages\s+(\d+)\s+0\s+R\b', catalog)
+    tree = obj(parent)
+    require(re.match(rb'<<\s*/Type\s*/Pages\b', tree))
+    count = number(rb'/Count\s+(\d+)\b', tree)
+    kids = re.findall(rb'/Kids\s*\[([^]]*)\]', tree)
+    require(count > 0 and len(kids) == 1)
+    fields = kids[0].split()
+    require(len(fields) == count * 3 and len(set(fields[::3])) == count)
+    for i in range(0, len(fields), 3):
+        require(fields[i+1:i+3] == [b'0', b'R'] and re.fullmatch(rb'[1-9]\d{0,9}', fields[i]))
+        page = obj(int(fields[i]))
+        require(re.match(rb'<<\s*/Type\s*/Page\b', page))
+        require(number(rb'/Parent\s+(\d+)\s+0\s+R\b', page) == parent)
+        stream = obj(number(rb'/Contents\s+(\d+)\s+0\s+R\b', page))
+        header, marker, body = stream.partition(b'stream\n')
+        require(marker and body.endswith(b'endstream'))
+        length = number(rb'/Length\s+(\d+)\b', header)
+        if re.search(rb'/Length\s+\d+\s+0\s+R\b', header):
+            length = number(rb'^(\d+)$', obj(length))
+        require(length > 0 and body[length:] in (b'endstream', b'\nendstream'))
+        content = body[:length]
+        if b'/Filter' in header:
+            require(re.search(rb'/Filter\s*/FlateDecode\b', header))
+            decoder = zlib.decompressobj()
+            try:
+                content = decoder.decompress(content, 16 * 1024 * 1024)
+            except zlib.error:
+                raise PdfRenderError('LibreOffice produced corrupt PDF page data.') from None
+            require(decoder.eof and not decoder.unused_data)
+        require(content.strip())
+    return count
 
 
 def render_resume_pdf(
@@ -888,11 +953,10 @@ def render_resume_pdf(
             )
 
         produced_pdf = temp_outdir / f'{source_docx.stem}.pdf'
-        if not produced_pdf.is_file():
+        if produced_pdf.is_symlink() or not produced_pdf.is_file():
             raise PdfRenderError('LibreOffice finished without producing a PDF.')
         pdf_bytes = produced_pdf.read_bytes()
-        if not pdf_bytes.startswith(b'%PDF-'):
-            raise PdfRenderError('LibreOffice did not produce a valid PDF output.')
+        pdf_page_count(pdf_bytes)
 
         _write_atomic_private_bytes(target_path, pdf_bytes)
         return target_path

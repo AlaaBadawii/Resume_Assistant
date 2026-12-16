@@ -255,7 +255,13 @@ printed localhost URL. Paste a job description and choose either action first:
 PDF and DOCX filenames use the local candidate name, role, and known company;
 letter filenames end in `_Cover_Letter`. For example, `JaneDoe_AI_Engineer_Acme.pdf`
 and `JaneDoe_AI_Engineer_Acme_Cover_Letter.pdf` belong to the same application.
-Each PDF export uses its own temporary LibreOffice profile.
+Each PDF export uses its own temporary LibreOffice profile. The exporter
+checks the classic Writer cross-reference table and flat page tree before
+publishing. Missing, empty or unrecognized page structures stop the export.
+Compressed object trees and incremental revisions are unsupported. This
+bounded check cannot verify visual completeness. Inspect every rendered page.
+Exports publish individually. Earlier JSON and DOCX files can remain after
+a PDF failure. Use the successful run's download paths.
 
 ## Inspect the plan
 
@@ -297,6 +303,13 @@ Detailed validation/inspection examples and the compatibility policy are in
 
 ## Current limitations and human review
 
+Both success screens flag mandatory factual and layout review. Passing
+citation checks means the automated checks passed. A person must still
+verify that each source supports the claim. Catalog match totals count
+whole requirements. Plan coverage counts supported components that still
+have an eligible witness in the selected evidence. Neither count measures
+what the generated prose actually says.
+
 Every match and plan requires human review. Lexical support and quotation checks
 are not semantic entailment, proficiency proof, completeness verification, or
 independent verification of candidate facts. Heading detection is heuristic.
@@ -315,28 +328,19 @@ review; numeric checks are heuristic, the DOCX output is structurally ATS-safe,
 
 ## Synthetic verification
 
-Seven legacy tests use the real Master Resume. To run the synthetic suite without
-those private-source cases, use an external temporary directory:
+Run from the checkout with the project Python 3.12 virtual environment.
+When using a linked checkout, replace .venv/bin/python with its absolute
+path in the original project. Add --focused for the publication, extraction,
+XML and transport selection.
 
 ```bash
-PYTHONDONTWRITEBYTECODE=1 .venv/bin/python -B -m pytest -p no:cacheprovider \
-  --basetemp=/tmp/resume-assistant-tests tests \
-  --deselect=tests/test_evidence.py::test_evidence_ids_are_deterministic \
-  --deselect=tests/test_evidence.py::test_catalog_pydantic_round_trip \
-  --deselect=tests/test_extractor.py::test_extraction_does_not_modify_source \
-  --deselect=tests/test_extractor.py::test_numbering_resolution_from_numbering_xml \
-  --deselect=tests/test_section_detector.py::test_master_resume_top_level_section_count \
-  --deselect=tests/test_section_detector.py::test_unclassified_blocks_for_preamble \
-  --deselect=tests/test_template.py::test_master_resume_untouched
-.venv/bin/python -m pip check
-git diff --check
+.venv/bin/python -I -B tools/synthetic.py
 ```
 
-The engineering verification command and audited `/tmp/opencode` guard are
-recorded separately in [PROJECT_STATUS.md](docs/PROJECT_STATUS.md). End-to-end
-tests use a synthetic Responses transport and never call a live provider. The
-portable independent acceptance matrix is maintained in
-`tests/test_planning_acceptance.py`.
+The runner exports synthetic files into a fresh private directory and reports
+its location. It checks all seven real-source exclusions before running tests.
+See the [verification baseline](specs/engineering/verification-baseline.md)
+for prerequisites, isolation limits, version evidence and exclusion reasons.
 
 ## Project guide
 

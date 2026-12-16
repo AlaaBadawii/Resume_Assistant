@@ -8,6 +8,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 import pytest
+from tests.fixtures.builders import writer_pdf
 from docx import Document
 from docx.shared import Inches
 
@@ -1776,7 +1777,7 @@ def test_generate_resume_pdf_only_writes_0600_pdf_without_leftover_docx(pipeline
         outdir = Path(command[command.index('--outdir') + 1])
         source_docx = Path(command[-1])
         assert source_docx.is_file()
-        (outdir / f'{source_docx.stem}.pdf').write_bytes(b'%PDF-1.4\n%synthetic\n')
+        (outdir / f'{source_docx.stem}.pdf').write_bytes(writer_pdf())
         return SimpleNamespace(returncode=0, stdout='', stderr='')
 
     monkeypatch.setattr(shutil, 'which', fake_which)
@@ -1819,7 +1820,7 @@ def test_generate_resume_with_docx_and_pdf_writes_both_with_0600(pipeline, monke
     def fake_run(command, **kwargs):
         recorded['source_docx'] = Path(command[-1])
         outdir = Path(command[command.index('--outdir') + 1])
-        (outdir / f'{recorded["source_docx"].stem}.pdf').write_bytes(b'%PDF-1.4\n%both\n')
+        (outdir / f'{recorded["source_docx"].stem}.pdf').write_bytes(writer_pdf())
         return SimpleNamespace(returncode=0, stdout='', stderr='')
 
     monkeypatch.setattr(subprocess, 'run', fake_run)

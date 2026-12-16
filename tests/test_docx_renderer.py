@@ -6,6 +6,7 @@ from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
 import pytest
+from tests.fixtures.builders import writer_pdf
 
 from resume_assistant import docx_renderer
 
@@ -29,7 +30,7 @@ def test_first_export_owns_its_writer_profile(tmp_path, monkeypatch):
         assert stat.S_IMODE(profile.parent.stat().st_mode) == 0o700
         profiles.append(profile)
         outdir = Path(command[command.index('--outdir') + 1])
-        (outdir / source.with_suffix('.pdf').name).write_bytes(b'%PDF-1.4\n%%EOF\n')
+        (outdir / source.with_suffix('.pdf').name).write_bytes(writer_pdf())
         return subprocess.CompletedProcess(command, 0)
 
     monkeypatch.setattr(subprocess, 'run', cold_writer)
@@ -65,3 +66,18 @@ def test_pdf_failure_preserves_previous_output_without_replaying(tmp_path, monke
     assert len(calls) == 1
     assert target.read_bytes() == b'previous'
     assert not list(tmp_path.glob('.resume-pdf-*'))
+
+
+def test_pdf_structure_and_indeterminate_counts(tmp_path):
+    from resume_assistant.pipeline import _count_pdf_pages
+
+    good = writer_pdf(2)
+    path = tmp_path / 'test.pdf'
+    path.write_bytes(good)
+    assert _count_pdf_pages(path) == 2
+    for bad in [b'', b'%PDF-1.6\n/Type/Page\n%%EOF', writer_pdf(0), good[:-8],
+                good.replace(b'/Count 2', b'/Count 1'), good.replace(b'/Parent 2', b'/Parent 3'),
+                good.replace(b'/Length 4', b'/Length 9'), good.replace(b'/Page/', b'/Fake/'), good.replace(b'5 0 R', b'4 0 R')]:
+        path.write_bytes(bad)
+        with pytest.raises(docx_renderer.PdfRenderError):
+            _count_pdf_pages(path)
