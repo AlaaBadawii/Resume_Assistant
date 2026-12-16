@@ -54,4 +54,6 @@ Full implementation/governance scope at 52f361c is accepted and integrated via
 PR #2 at 279a0aa. Earlier pending-acceptance descriptions are historical for that
 exact scope. Finding 01 remains open. The next package is
 [compact-scoring-correction](features/compact-scoring-correction/spec.md),
-AWAITING SPECIFICATION APPROVAL; no correction implementation is authorized.
+IMPLEMENTED — AWAITING LOCAL REVIEW following owner approval of the complete
+package and local-only private reevaluations on 2026-12-10. Final acceptance and
+integration of the correction remain pending.

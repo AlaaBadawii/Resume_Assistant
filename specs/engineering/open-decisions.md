@@ -2,8 +2,8 @@
 
 | Decision | Evidence and recommended next action |
 |---|---|
-| Compact fourth-tier interpretation | Finding 01 demonstrates that counting other-hit groups differs from full existing priority vectors. Recommend the full-vector correction already proposed in the approved-plan follow-up. Owner must approve before implementation. |
-| Corrected policy identity | Recommend preserving 2.0.0 and published 2.1.0 replay and adding a distinct corrected discriminator, provisionally 2.1.1. This value is a proposal. Owner must approve the persisted contract change. |
+| Compact fourth-tier interpretation | Finding 01 demonstrates that counting other-hit groups differs from full existing priority vectors. Recommend the full-vector correction already proposed in the approved-plan follow-up. Owner approved full-vector correction on 2026-12-10; implementation now awaits local review. |
+| Corrected policy identity | Recommend preserving 2.0.0 and published 2.1.0 replay and adding a distinct corrected discriminator, provisionally 2.1.1. Owner approved 2.1.1 with historical replay on 2026-12-10. Implementation awaits local review; older readers can reject the new identity. |
 | Historical privacy | Prior published fixture/marker exposure remains unresolved. Scope containment and any historical cleanup separately. No remote rewrite is authorized. |
 | Source and processed regeneration | Updated canonical DOCX exists. Integrity and extraction fidelity were partially accepted. Regeneration of canonical processed selectors still needs approval after planner acceptance. |
 | Private quality trials | Owner chooses endpoint and outbound scope separately for resume/letter trials. Include supplemental resume skill evidence in that decision. |

@@ -630,3 +630,24 @@ def test_cover_letter_ui_handler_and_click_preserve_text(tmp_path, monkeypatch):
     assert all(stat.S_IMODE(Path(file['path']).stat().st_mode) == 0o600 for file in data[1:3])
     assert str(tmp_path) not in audit
     assert data[4] == text
+
+
+def test_published_compact_preparation_is_not_reused_by_corrected_policy(tmp_path, offline_project):
+    from resume_assistant import section_planner
+    with patch.object(docx_renderer, 'render_cover_letter_pdf', side_effect=_fake_pdf_writer(1)):
+        with patch.object(section_planner, 'COMPACT_PLANNER_VERSION', '2.1.0'), \
+             patch.object(pipeline_module, 'COMPACT_PLANNER_VERSION', '2.1.0'):
+            first = pipeline_module.run_cover_letter_pipeline(
+                JOB_TEXT, project_root=tmp_path, preset='compact-1page')
+        second = pipeline_module.run_cover_letter_pipeline(
+            JOB_TEXT, project_root=tmp_path, preset='compact-1page')
+        third = pipeline_module.run_cover_letter_pipeline(
+            JOB_TEXT, project_root=tmp_path, preset='compact-1page')
+    old = json.loads(first.section_plan_path.read_text())
+    new = json.loads(second.section_plan_path.read_text())
+    assert old['planning_metadata']['planner_version'] == '2.1.0'
+    assert new['planning_metadata']['planner_version'] == '2.1.1'
+    assert old['budgets'] == new['budgets']
+    assert not second.prepared_cache_reused and second.run_dir != first.run_dir
+    assert third.prepared_cache_reused and third.run_dir == second.run_dir
+    assert len(offline_project.calls) == 5  # New analysis for corrected policy, then same-policy reuse.

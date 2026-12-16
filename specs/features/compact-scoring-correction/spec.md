@@ -1,6 +1,6 @@
 # Compact scoring correction
 
-Status AWAITING SPECIFICATION APPROVAL. Parent M1, follow-up to accepted and
+Status IMPLEMENTED — AWAITING LOCAL REVIEW (2026-12-10); see executed [validation](validation.md). Parent M1, follow-up to accepted and
 integrated evidence-selection-remediation. See [requirements](requirements.md)
 and [validation](validation.md). No sequence override is required: governance and
 the inherited implementation are now accepted and integrated; Finding 01 remains.
@@ -11,7 +11,24 @@ The baseline tree equals accepted 52f361c. Unsafe local main c26b020 and origina
 feature 8671b71 are excluded from its ancestry. All inherited application changes
 are accepted within the owner's exact 52f361c scope, with recorded limitations.
 
-## Observed implementation and gap
+## Implementation checkpoint
+
+The owner approved the full package and local-only private reevaluations on
+2026-12-10. Implementation branch `feature/compact-scoring-correction` starts at
+verified remote main `532023a228c0dd1622455c5f3c7b52547f2f63ec` (PR #3 merge).
+Initial index/worktree clean; no pre-existing owner modifications.
+
+The schema-2 metadata now supports 2.1.1. Fresh explicit compact builds use it;
+restored 2.1.0 plans dispatch to the unchanged historical scorer. Pipeline/CLI
+consume the updated exported constant, so no caller edits were necessary.
+
+Tasks 1–5 completed: approved decisions recorded; rank-tuple oracle and frozen
+synthetic baseline fixture added; corrected scorer/version dispatch implemented;
+cache/replay/consumer checks run; five private comparisons completed locally.
+Task 6 is this unstaged/uncommitted local-review handoff. Publication, independent
+review, final acceptance and integration remain pending.
+
+## Original pre-implementation investigation and approved plan
 
 `section_planner._compact_projects` currently maximizes other-hit group count
 at tier four. It computes existing entry ranks and final-cap outcomes already.
@@ -41,7 +58,7 @@ A binary other/background interpretation would require a separate plan amendment
 
 ## Ordered proposed tasks
 
-All implementation tasks are NOT STARTED and unauthorized until owner approval.
+The original task list below was approved on 2026-12-10. Completion is recorded above; original investigation wording describes the baseline, not the revised implementation.
 
 1. Resolve scoring/policy decisions and confirm bounded scope (all CSC requirements).
 2. Add independent rank-tuple oracle and Finding 01 regression, including final-cap

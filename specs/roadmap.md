@@ -22,8 +22,9 @@ acceptance and integration gates. PR #2 integrated the exact accepted tree at
 279a0aa after verified remote baseline/ancestry/privacy checks. M0 is integrated.
 M1 implementation is accepted/integrated with Finding 01 unresolved; the next
 bounded feature is [compact-scoring-correction](features/compact-scoring-correction/spec.md),
-AWAITING SPECIFICATION APPROVAL. Scoring interpretation and corrected policy
-identity remain owner decisions. Canonical regeneration stays unauthorized.
+IMPLEMENTED — AWAITING LOCAL REVIEW. The owner approved scoring, policy 2.1.1
+and isolated local private comparisons on 2026-12-10. Final correction acceptance
+and integration remain separate gates. Canonical regeneration stays unauthorized.
 The historical baseline limitations, privacy issue, runtime-testing observation
 and later product/evaluation decisions remain open. M3/M4 code acceptance does
 not replace real document quality or workflow/readiness evaluation.

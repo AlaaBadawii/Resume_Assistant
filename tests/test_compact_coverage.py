@@ -48,9 +48,17 @@ def test_randomized_project_pools_against_exhaustive_set_oracle():
         groups = [{name for name in required + preferred if rng.random() < .35} for _ in range(7)]
         k = 1 + seed % 4
 
+        ranks = [3] * len(groups)
+        for tier, terms in enumerate((required, preferred)):
+            for term in terms:
+                first = next((i for i, group in enumerate(groups) if term in group), None)
+                if first is not None:
+                    ranks[first] = min(ranks[first], tier)
+
         def oracle(subset):
             represented = set.union(*(groups[i] for i in subset))
             return (len(represented.intersection(required)), len(represented.intersection(preferred)),
+                    tuple(-rank for rank in sorted(ranks[i] for i in subset)),
                     tuple(-i for i in subset))
         best = max(combinations(range(len(groups)), k), key=oracle)
         texts = [' '.join(sorted(items)) for items in groups]
@@ -72,7 +80,8 @@ def test_partial_required_priority_and_no_partial_preferred_tier():
     texts = ['Cobalt', 'Amber', 'Flax']
     assert selections(texts, ['Amber and Copper'], 1, preferred=['Cobalt'])[0] == [1]
     assert selections(texts, ['Amber and Copper', 'Flax'], 1, preferred=['Cobalt'])[0] == [2]
-    assert selections(texts, [], 1, preferred=['Amber and Copper'])[0] == [0]
+    # Partial preferred coverage adds no coverage tier, but its citation has priority 1.
+    assert selections(texts, [], 1, preferred=['Amber and Copper'])[0] == [1]
 
 
 def test_duplicate_contexts_keep_one_vote_and_distinct_review_rows():

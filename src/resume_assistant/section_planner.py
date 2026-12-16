@@ -37,7 +37,7 @@ from resume_assistant.models import (
 )
 from resume_assistant.section_detector import TOP_LEVEL_NUMBER_PATTERN, _identifier_for
 from resume_assistant.section_plan import (
-    PLAN_SCHEMA_VERSION, PLANNER_VERSION, COMPACT_PLANNER_VERSION, OUTPUT_SECTION_ORDER, SECTION_HEADING_TEXT,
+    PLAN_SCHEMA_VERSION, PLANNER_VERSION, COMPACT_PLANNER_VERSION, HISTORICAL_COMPACT_PLANNER_VERSION, OUTPUT_SECTION_ORDER, SECTION_HEADING_TEXT,
     SOURCE_SECTION_TO_OUTPUT_SECTION, BACKGROUND_SECTION_REFERENCES, SECTION_EVIDENCE_TYPES,
     DEFAULT_BUDGETS, COMPACT_1PAGE_PRESET, ENTRY_GROUPED_SECTIONS, SUPPORTED_STATUSES, SKILL_TIER_ORDER,
     PlanningMetadata, TargetJobContext, SkillRequirementAssociation, PlannedSkill,
@@ -652,7 +652,7 @@ def _kept_sections(priorities, order, cap):
     return set(sorted(priorities, key=rank)[:cap])
 
 
-def _compact_projects(entries, legacy, coverage, other_ids, priority, fixed_sections, budgets):
+def _compact_projects(entries, legacy, coverage, other_ids, priority, fixed_sections, budgets, *, version):
     masks = [coverage.mask(entry.selected_evidence_ids) for entry in entries]
     primary = [not _is_secondary_project_section(e.source_section_reference) for e in entries]
     ranks = [min(map(priority, e.selected_evidence_ids)) for e in entries]
@@ -674,8 +674,11 @@ def _compact_projects(entries, legacy, coverage, other_ids, priority, fixed_sect
         if retained:
             for i in group:
                 mask |= masks[i]
-        other = sum(other_hits[i] for i in group) if retained else 0
-        return (*coverage.score(mask), other,
+        if version == HISTORICAL_COMPACT_PLANNER_VERSION:
+            relevance = sum(other_hits[i] for i in group) if retained else 0
+        else:
+            relevance = tuple(-rank for rank in sorted(ranks[i] for i in group)) if retained else ()
+        return (*coverage.score(mask), relevance,
                 sum(primary[i] for i in group), tuple(-i for i in group))
 
     return best_combination(len(entries), len(legacy), legacy, score)
@@ -1143,7 +1146,7 @@ class SectionPlanner:
 
         # --- Select whole source groups before applying the output-section cap ---
         ordered_sections: list[PlannedSection] = []
-        compact = version == COMPACT_PLANNER_VERSION
+        compact = version in (HISTORICAL_COMPACT_PLANNER_VERSION, COMPACT_PLANNER_VERSION)
         selection_order = sorted(section_order, key=lambda s: compact and s == 'projects')
         for section_id in selection_order:
             pool = section_pools[section_id]
@@ -1155,7 +1158,7 @@ class SectionPlanner:
                 index = CoverageIndex(match, (r for r in records_by_id.values() if r.evidence_id in eligible_ids))
                 compact_selector = partial(
                     _compact_projects, coverage=index, other_ids=other_citations, priority=_evidence_priority,
-                    fixed_sections=ordered_sections, budgets=self.budgets,
+                    fixed_sections=ordered_sections, budgets=self.budgets, version=version,
                 )
             selected_ids, budget_excluded_ids, entries = _select_section_evidence(
                 pool,

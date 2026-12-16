@@ -253,7 +253,9 @@ private-source exclusions when running the full synthetic regression.
 
 ## Explicit compact selection and local coverage review
 
-An explicit compact-1page request uses planner policy 2.1.0. Omitted pipeline presets retain their historical compact budgets and policy 2.0.0. Both policies produce schema 2.0.0 plans. Replay uses the saved planner version. Prepared-run reuse requires the requested policy to match, even for identical budgets. Older readers that only accept planner version 2.0.0 require an update before reading a new compact plan.
+An explicit compact-1page request uses planner policy 2.1.1 (implemented, awaiting local owner review). Omitted pipeline presets retain their historical compact budgets and policy 2.0.0. All three policies (2.0.0, 2.1.0 and 2.1.1) produce schema 2.0.0 plans. Replay uses the saved planner version. Prepared-run reuse requires the requested policy to match, even for identical budgets. Older readers that do not accept 2.1.1 require an update before reading a corrected compact plan.
+
+Policy 2.1.1 first maximizes complete required coverage, partial required components and complete preferred coverage. It then prefers the lexicographically smaller ascending vector of retained project-entry priorities (minimum member priority: required first citation 0, preferred 1, other 2, background 3), followed by primary source tier and source order. Fixed retained sections contribute to coverage; project entries removed by the final section cap contribute no coverage or priority vector. Published 2.1.0 replay retains its original other-hit-count scorer. Noncompact 2.0.0 replay is unchanged. Exact and bounded search retain their existing limits; bounded search can miss the global optimum.
 
 To inspect a saved plan locally, run the following command with its original artifacts.
 
