@@ -8,7 +8,7 @@ symptoms alone do not locate their cause. Live-model behavior is untested.
 
 | ID | Finding and evidence | Next investigation or decision |
 |---|---|---|
-| D01 | Repeated letters overwrite successful exports. Late failure leaves mixed files without adequate disclosure. | [Isolate letter attempts](../features/letter-export-isolation/spec.md) while retaining validated preparation. |
+| D01 | Repeated letters overwrite successful exports. Late failure leaves mixed files without adequate disclosure. | [Isolate letter attempts](../features/letter-export-isolation/spec.md) — IMPLEMENTED — AWAITING LOCAL REVIEW on `fix/letter-export-isolation`; remains open until accepted, integrated, and B3 retested. |
 | D02 | Privacy projection removed a domain-shaped course-title component in four resumes. | [Protect title integrity](../features/course-title-integrity/spec.md) without relaxing privacy. |
 | D03 | Table headers without corresponding values | Trace a synthetic header and data row through extraction, cell coordinates, planning, drafting and rendering. Identify where the value disappears. |
 | D04 | Numerical evidence loses contextual meaning | Compare units, baseline, historical date, measured versus estimated status and project membership from source through selected claims. Check drafting omissions separately from rendering. |

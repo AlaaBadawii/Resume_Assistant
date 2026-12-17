@@ -272,3 +272,23 @@ def test_invalid_job_input_is_controlled_before_client_call(
     expected = 'regular file' if input_kind == 'directory' else 'could not be found'
     assert expected in capsys.readouterr().out
     assert not (processed / 'new.json').exists()
+
+
+def test_list_names_uses_pinned_no_follow_parent(tmp_path):
+    '''D01-R03 / D01-AC3: letter occupancy listing never follows a redirected folder.'''
+    processed = tmp_path / 'data' / 'private' / 'processed'
+    folder = processed / 'runs' / 'run'
+    folder.mkdir(parents=True)
+    (folder / 'cover_letter.json').write_text('{}')
+    with PrivateOutput(tmp_path, folder / 'probe', create_parents=False) as target:
+        assert target.list_names() == ('cover_letter.json',)
+    with PrivateOutput(tmp_path, processed / 'absent' / 'probe', create_parents=False) as target:
+        assert target.list_names() == ()
+    assert not (processed / 'absent').exists()
+    outside = tmp_path / 'outside'
+    outside.mkdir()
+    (outside / 'secret.json').write_text('{}')
+    (processed / 'runs' / 'redirect').symlink_to(outside, target_is_directory=True)
+    with pytest.raises(PrivateOutputError):
+        with PrivateOutput(tmp_path, processed / 'runs' / 'redirect' / 'probe', create_parents=False) as target:
+            target.list_names()

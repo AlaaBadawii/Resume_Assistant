@@ -776,24 +776,35 @@ def run_generate_cover_letter(
         if pdf_target is not None:
             pdf_target.ensure_current()
 
-        if pdf_target is not None and docx_target is None:
-            docx_renderer.render_cover_letter_pdf(
-                artifact, output_pdf_path, page_size=page_size
-            )
-            pdf_target.ensure_current()
-            json_target.write_json(payload)
-        else:
-            json_target.write_json(payload)
-            if docx_target is not None and docx_bytes is not None:
-                docx_target.write_bytes(docx_bytes)
-            if pdf_target is not None and output_pdf_path is not None:
+        published: list[str] = []
+        try:
+            if pdf_target is not None and docx_target is None:
                 docx_renderer.render_cover_letter_pdf(
-                    artifact,
-                    output_pdf_path,
-                    page_size=page_size,
-                    docx_path=output_docx_path,
+                    artifact, output_pdf_path, page_size=page_size
                 )
+                published.append('PDF')
                 pdf_target.ensure_current()
+                json_target.write_json(payload)
+                published.append('JSON')
+            else:
+                json_target.write_json(payload)
+                published.append('JSON')
+                if docx_target is not None and docx_bytes is not None:
+                    docx_target.write_bytes(docx_bytes)
+                    published.append('DOCX')
+                if pdf_target is not None and output_pdf_path is not None:
+                    docx_renderer.render_cover_letter_pdf(
+                        artifact,
+                        output_pdf_path,
+                        page_size=page_size,
+                        docx_path=output_docx_path,
+                    )
+                    published.append('PDF')
+                    pdf_target.ensure_current()
+        except Exception as error:  # noqa: BLE001
+            if published:
+                error.partial_cover_letter_outputs = tuple(published)
+            raise
 
     return output_json_path, output_docx_path, artifact
 
@@ -832,6 +843,16 @@ def _print_generation_summary(
         print('  output_docx: written')
     if output_pdf_path is not None:
         print('  output_pdf: written')
+
+
+def _print_partial_cover_letter_note(error: Exception) -> None:
+    written = getattr(error, 'partial_cover_letter_outputs', ())
+    if written:
+        labels = '/'.join(written)
+        print(
+            f'note: partial cover letter outputs ({labels}) were written during this invocation '
+            'before export failed; retry with clean target paths to generate a complete set.'
+        )
 
 
 def _print_cover_letter_summary(
@@ -1407,6 +1428,7 @@ def main(argv=None) -> int:
             CandidateJobMatchError,
         ) as error:
             print(f'error: {error}')
+            _print_partial_cover_letter_note(error)
             return 2
         except PublicationError as error:
             print(f'error: {error}')
@@ -1423,11 +1445,13 @@ def main(argv=None) -> int:
         except LLMClientError as error:
             print(f'error: {error}')
             return 2
-        except OSError:
+        except OSError as error:
             print('error: cover letter generation failed: OSError')
+            _print_partial_cover_letter_note(error)
             return 3
         except Exception as error:  # noqa: BLE001
             print(f'error: cover letter generation failed: {type(error).__name__}')
+            _print_partial_cover_letter_note(error)
             return 3
         _print_cover_letter_summary(artifact, docx_path, args.output_pdf)
         return 0

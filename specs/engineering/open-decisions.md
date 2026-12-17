@@ -7,8 +7,11 @@ the full-vector correction and distinct 2.1.1 policy on 2026-12-10.
 applicable to 2.0.0 and 2.1.0 replay. B1 supersedes partial acceptance
 of the earlier source validation.
 
-- [D01](../features/letter-export-isolation/spec.md) · Decide repeated export
-  directory compatibility and partial-output notices before implementation.
+- [D01](../features/letter-export-isolation/spec.md) · **Decided (2026-12-17 at `45ae160095c9ddec81de7226af820afe66d23016`):**
+  Owner approved retaining the first export under `run_dir`, reserving
+  exclusive private child directories (`cover-letter-attempts/attempt*`) for
+  subsequent attempts, preserving preparation reuse and prior/partial exports,
+  and surfacing safe partial-output notices. IMPLEMENTED — AWAITING LOCAL REVIEW.
 - [D02](../features/course-title-integrity/spec.md) · Decide safe omission with
   warning versus separately scoped local restoration of exact titles.
 - [D03–D10](phase-b-findings.md) · Adjudicate content and layout observations,

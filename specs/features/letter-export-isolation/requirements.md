@@ -1,6 +1,6 @@
 # D01 · Cover-letter export isolation and failure integrity
 
-AWAITING SPECIFICATION APPROVAL · M3 · [B3 AC2](../workflow-cache-acceptance/requirements.md)
+IMPLEMENTED — AWAITING LOCAL REVIEW · M3 · [B3 AC2](../workflow-cache-acceptance/requirements.md)
 · [Approach](spec.md) · [Checks](validation.md)
 
 A user must be able to request another letter without losing a successful export.

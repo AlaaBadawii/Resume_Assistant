@@ -167,6 +167,14 @@ class PrivateOutput:
         self.ensure_current()
         return self.path.parent / name
 
+    def list_names(self) -> tuple[str, ...]:
+        """List entry names of the pinned parent; an absent parent has none."""
+        if not self._parent_complete:
+            self.ensure_current()
+            return ()
+        self.ensure_current()
+        return tuple(os.listdir(self._fds[-1]))
+
     def reserve_directory(self) -> tuple[int, int]:
         """Reserve a new child and return its device and inode."""
         self.ensure_current()
