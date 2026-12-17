@@ -1,5 +1,18 @@
 # Reusable verification baseline
 
+## Evidence boundaries · 2026-12-17
+
+[A10](../features/phase-a-readiness-review/validation.md) recorded 1,639
+synthetic passes with seven private exclusions. The separately authorized
+[B1](../features/current-source-regeneration/validation.md) focused run
+passed 415 including those seven. [B2](../features/compact-document-usability/validation.md)
+and [B3](../features/workflow-cache-acceptance/validation.md) share one
+136-pass regression result. Separate evaluation assertions failed for D01
+and D02. These historical counts grant no permission to run private tests.
+Keep the synthetic inventory and exclusions below intact.
+
+## Synthetic commands
+
 Use Git, OpenSSL, LibreOffice Writer, the existing Python 3.12 project venv
 and installed preview dependencies on a loopback-capable Linux host. Set P to the absolute project venv Python path. From
 the linked checkout run the following with --focused first, then without it.

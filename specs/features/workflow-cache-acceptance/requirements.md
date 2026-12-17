@@ -1,6 +1,6 @@
 # B3 · workflow-cache-acceptance · M3
 
-Preparation delegated by charter v1, December 16 continuation. Execution blocked.
+BLOCKED · independent checks complete, formal acceptance pending. See [evaluation evidence](validation.md).
 
 Dependencies include B2 accepted and A4/A8 concurrency, corruption and reuse checks.
 

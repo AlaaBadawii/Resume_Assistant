@@ -1,4 +1,6 @@
-## December 16 · current mission position
+**[Current mission handoff](phase-b-handoff.md)** · Phase A integrated, B1 accepted.
+
+## December 16 · historical mission position
 
 The owner confirmed compact 2.1.1 accepted and integrated via PR #4 at
 82b27c1d2a9f227d64e86b892347c8490ce40214. Preserve 2.1.0 historical replay.
@@ -6,7 +8,7 @@ Charter v1 continuation covers local engineering through [A10](../features/phase
 and Phase B preparation only. B1 needs separate authority. Earlier pending
 decisions, next steps and narrower grants below are historical where superseded.
 
-## Current authority · December 16 Phase A continuation
+## Historical authority · December 16 Phase A continuation
 
 Compact scoring 2.1.1 was accepted and integrated via PR #4. The owner
 authorized charter v1 through A10, F01–07, sequential local checkpoints,

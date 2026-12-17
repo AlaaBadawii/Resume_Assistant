@@ -1,22 +1,6 @@
-## December 16 · current mission position
-
-The owner confirmed compact 2.1.1 accepted and integrated via PR #4 at
-82b27c1d2a9f227d64e86b892347c8490ce40214. Preserve 2.1.0 historical replay.
-Charter v1 continuation covers local engineering through [A10](features/phase-a-readiness-review/validation.md)
-and Phase B preparation only. B1 needs separate authority. Earlier pending
-decisions, next steps and narrower grants below are historical where superseded.
-
-## Current authority · December 16 Phase A continuation
-
-Compact scoring 2.1.1 was accepted and integrated via PR #4. The owner
-authorized charter v1 through A10, F01–07, sequential local checkpoints,
-bounded independent review and synthetic Phase B preparation. No private
-execution, live services, publication or final acceptance. Earlier narrower
-authorizations and stopping points below are historical. F03/F04 passed
-independent review. AC5e corrects the F05 deletion gap. Stage one review
-completed. A0 and A1 are locally technically verified. A2 is next.
-
 # Resume Assistant specification entry point
+
+**[Current mission handoff](engineering/phase-b-handoff.md)** · Phase A integrated, B1 accepted.
 
 Read AGENTS.md, then the [vision](constitution/vision.md), [mission](constitution/mission.md),
 [principles](constitution/principles.md), [stack](constitution/tech-stack.md),
@@ -34,6 +18,9 @@ Subsystem guides explain existing mechanics but cannot grant approval.
 Conflicts require citing the relevant requirement and owner decision.
 
 ## Fresh conversation
+
+For this mission, start with the linked handoff and outstanding proposals.
+The following general discovery procedure applies when selecting new work.
 
 Use this reusable prompt.
 
@@ -61,6 +48,24 @@ Implementation agents leave feature work unstaged and uncommitted, including spe
 | Published | Independent GitHub review, then final owner decision |
 | Accepted | Await separate merge authorization and verify integration |
 | Integrated and dependencies satisfied | Propose next feature, without implementing it |
+
+## December 16 · historical mission position
+
+The owner confirmed compact 2.1.1 accepted and integrated via PR #4 at
+82b27c1d2a9f227d64e86b892347c8490ce40214. Preserve 2.1.0 historical replay.
+Charter v1 continuation covers local engineering through [A10](features/phase-a-readiness-review/validation.md)
+and Phase B preparation only. B1 needs separate authority. Earlier pending
+decisions, next steps and narrower grants below are historical where superseded.
+
+## Historical authority · December 16 Phase A continuation
+
+Compact scoring 2.1.1 was accepted and integrated via PR #4. The owner
+authorized charter v1 through A10, F01–07, sequential local checkpoints,
+bounded independent review and synthetic Phase B preparation. No private
+execution, live services, publication or final acceptance. Earlier narrower
+authorizations and stopping points below are historical. F03/F04 passed
+independent review. AC5e corrects the F05 deletion gap. Stage one review
+completed. A0 and A1 are locally technically verified. A2 is next.
 
 ## Earlier navigation before full-scope acceptance
 

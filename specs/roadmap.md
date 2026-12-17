@@ -1,11 +1,3 @@
-## December 16 · current mission position
-
-The owner confirmed compact 2.1.1 accepted and integrated via PR #4 at
-82b27c1d2a9f227d64e86b892347c8490ce40214. Preserve 2.1.0 historical replay.
-Charter v1 continuation covers local engineering through [A10](features/phase-a-readiness-review/validation.md)
-and Phase B preparation only. B1 needs separate authority. Earlier pending
-decisions, next steps and narrower grants below are historical where superseded.
-
 # Product delivery roadmap
 
 Milestone order expresses direction. Implementation requires an approved feature
@@ -15,15 +7,42 @@ feature states and gates. [Vision](constitution/vision.md) defines the horizons.
 | ID | Outcome and existing contribution | Dependencies and remaining gate |
 |---|---|---|
 | M0 | A fresh agent can navigate product intent, contracts, reviews and exact publication authority. Existing constitution and push skill contribute. | Full published governance scope accepted at 52f361c and INTEGRATED via PR #2 at 279a0aa. Runtime-testing observation remains open. |
-| M1 | Trustworthy local candidate evidence and deterministic planning. Core extraction, analysis, matching and source-aware planning have scoped approvals. | Obtain explicit final acceptance of published 2.1.1 after its reported independent recommendation, then separate integration authorization. Resolve audit publication confinement/version/provenance findings. Decide historical privacy treatment separately. |
-| M2 | Accepted current source and fresh candidate-dependent inputs. Master validation already established source/pair integrity and known limitations. | M1 accepted/integrated, explicit owner approval for canonical processed regeneration. Preserve historical generations. No DOCX promotion is needed. |
-| M3 | Reliable compact application workflow with usable resume exports. Core generation/rendering is approved; compact layout, filenames, orchestration, cache and UI exist. | M2, compact/layout usability review, cold/cached and failure-path workflow acceptance. Split document usability from workflow acceptance. |
+| M1 | Trustworthy evidence and deterministic planning. | Compact 2.1.1 integrated via PR #4. Retain 2.1.0 replay. Phase A engineering accepted and integrated via PR #5. |
+| M2 | Current source and fresh candidate inputs. | Owner accepted B1. Preserve generation history and managed reads. |
+| M3 | Usable personal documents and reliable workflows. | B2 evaluated, acceptance blocked. B3 independent checks complete, formal acceptance pending B2. Resolve D01 and D02 and obtain owner decisions. |
 | M4 | Resume and cover-letter quality demonstrated on real intended applications. Letters and repair hardening exist. | M3, separate endpoint/data authorization for private provider runs, claim and language review, letter workflow and reliability acceptance. |
 | M5 | Personal-use readiness established through repeated voluntary applications. | M4, owner-evaluated time/corrections, export usability, repeat use and documented readiness decision. |
 | M6 | Observed workflow gaps addressed in small slices. Potential correction and retrieval/tracking features. | M5 and demonstrated user need. Decide scope, persistence and privacy before implementation. |
 | M7 | Career-copilot expansion and eventual public release evaluated. | Evidence from M5/M6 and separate product decisions. Discovery, knowledge base, semantic assessment, follow-up, interview, analytics and email capabilities are directional, uncommitted possibilities. Public distribution requires its own readiness specification. |
 
 ## Current position and order
+
+The [feature index](features/README.md) tracks the proposed M3 recovery
+sequence, D01 then D02. Return to B2 and B3 for authorized retests and
+owner acceptance before either B4 track. B4–B6 remain unexecuted.
+
+## Future design objective · Match Resume Style — Enhancv Classic
+
+The owner wants to use a private resume as a visual reference under future
+authorization. No comparison or redesign has been approved. Aim for a
+professional left-aligned header, compact contacts with clickable links,
+categorized technical skills, achievement-oriented project descriptions,
+consistent date alignment, organized certifications and education, and
+horizontal language presentation. Use clear hierarchy, balanced whitespace,
+predictable typography and font fallback. Prefer editorial selection before
+reducing type size. Evaluate professional one- and two-page layouts for
+entry continuity, pagination, DOCX/PDF consistency and machine-readable
+logical order. Preserve factual qualifiers and evidence provenance throughout.
+
+## Historical position before PR #5
+
+### December 16 update
+
+The owner confirmed 2.1.1 integrated at
+82b27c1d2a9f227d64e86b892347c8490ce40214. The charter then covered
+engineering through A10 and Phase B preparation only.
+
+### Earlier proposals and decisions
 
 The [December 12 engineering audit](../docs/audits/2026-12-12-project-audit.md)
 adds publication confinement/integrity and workflow isolation corrections before

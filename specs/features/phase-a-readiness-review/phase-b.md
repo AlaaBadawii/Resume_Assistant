@@ -1,6 +1,8 @@
 # Phase B decision sheet
 
-Preparation only under the December 16 charter v1 continuation. Use the
+The December 16 charter covered preparation only. Subsequent bounded grants
+covered B1, B2 and independent B3 checks as recorded in the
+[ledger](../../../docs/PROJECT_STATUS.md). They grant no continuing access. Use the
 [feature index](../README.md) in order. B4a and B4b can run independently
 after B3. Store completed sheets and artifacts privately outside Git.
 No grants or budgets are active. Blank or ambiguous permission blocks use.

@@ -1,4 +1,6 @@
-## December 16 · current mission position
+**[Current mission handoff](../engineering/phase-b-handoff.md)** · Phase A integrated, B1 accepted.
+
+## December 16 · historical mission position
 
 The owner confirmed compact 2.1.1 accepted and integrated via PR #4 at
 82b27c1d2a9f227d64e86b892347c8490ce40214. Preserve 2.1.0 historical replay.
