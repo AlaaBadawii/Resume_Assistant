@@ -44,10 +44,12 @@ class PipelineInputError(ValueError):
 class PipelineStageError(RuntimeError):
     '''Identify the failed stage without interpolating exception text or paths.'''
 
-    def __init__(self, stage: int, error: Exception) -> None:
+    def __init__(self, stage: int, error: Exception, *, partial_output: bool = False) -> None:
         super().__init__(f'Stage {stage}/5 failed.')
         self.stage = stage
         self.error = error
+        # True when the failed letter attempt left files in its own private folder.
+        self.partial_output = partial_output
 
 
 @dataclass(frozen=True)
@@ -207,6 +209,33 @@ def _allocate_run_dir(
     used_stamp = stamp or datetime.now().strftime('%Y%m%d_%H%M%S')
     with PrivateOutput(processed_dir.parents[2], runs_dir / '.reservation') as target:
         return target.allocate_run(f'{used_stamp}_{slug or "job"}', previous.name if previous else None)
+
+
+_LETTER_ATTEMPTS_DIR = 'cover-letter-attempts'
+_LETTER_JSON = 'cover_letter.json'
+_LETTER_SUFFIXES = ('_Cover_Letter.docx', '_Cover_Letter.pdf')
+
+
+def _has_letter_components(root: Path, folder: Path) -> bool:
+    '''List folder through pinned no-follow handles; any letter output marks it occupied.'''
+    with PrivateOutput(root, folder / _LETTER_JSON, create_parents=False) as target:
+        names = target.list_names()
+    return any(
+        name in (_LETTER_JSON, _LETTER_ATTEMPTS_DIR) or name.endswith(_LETTER_SUFFIXES)
+        for name in names
+    )
+
+
+def _allocate_letter_dir(root: Path, run_dir: Path) -> Path:
+    '''Use run_dir for the first letter export, else reserve a fresh private attempt folder.
+
+    Callers hold the project-root lock, so the occupancy check and the exclusive
+    reservation cannot interleave with another application-managed attempt.
+    '''
+    if not _has_letter_components(root, run_dir):
+        return run_dir
+    with PrivateOutput(root, run_dir / _LETTER_ATTEMPTS_DIR / '.reservation') as target:
+        return target.allocate_run('attempt')
 
 
 def format_resume_preview_markdown(artifact) -> str:
@@ -697,6 +726,7 @@ def run_cover_letter_pipeline(
     )
     stage = 1
     lock = None
+    letter_dir = None
     try:
         lock = os.open(root, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
         fcntl.flock(lock, fcntl.LOCK_EX)
@@ -722,9 +752,10 @@ def run_cover_letter_pipeline(
         stem = build_cover_letter_stem(
             prepared.candidate_name, job.role_title, job.company_name
         )
-        cover_letter_json_path = prepared.run_dir / 'cover_letter.json'
-        cover_letter_docx_path = prepared.run_dir / f'{stem}.docx'
-        cover_letter_pdf_path = prepared.run_dir / f'{stem}.pdf'
+        letter_dir = _allocate_letter_dir(root, prepared.run_dir)
+        cover_letter_json_path = letter_dir / _LETTER_JSON
+        cover_letter_docx_path = letter_dir / f'{stem}.docx'
+        cover_letter_pdf_path = letter_dir / f'{stem}.pdf'
         _json_out, _docx_out, artifact = _retry_on_503(
             lambda: cli_module.run_generate_cover_letter(
                 project_root=root,
@@ -776,7 +807,13 @@ def run_cover_letter_pipeline(
     except PipelineStageError:
         raise
     except Exception as error:  # noqa: BLE001
-        raise PipelineStageError(stage, error) from None
+        partial = False
+        if letter_dir is not None:
+            try:
+                partial = _has_letter_components(root, letter_dir)
+            except (OSError, ValueError):
+                partial = True  # Unverifiable: disclose conservatively.
+        raise PipelineStageError(stage, error, partial_output=partial) from None
     finally:
         if lock is not None:
             os.close(lock)

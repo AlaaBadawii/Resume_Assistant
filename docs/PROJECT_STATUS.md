@@ -1,3 +1,23 @@
+## 2026-12-17 · D01 · letter-export-isolation · IMPLEMENTED — AWAITING LOCAL REVIEW
+
+The owner approved the [D01 package](../specs/features/letter-export-isolation/spec.md)
+and backward-compatible directory strategy at baseline
+`45ae160095c9ddec81de7226af820afe66d23016` on branch
+`fix/letter-export-isolation`. First cover-letter exports remain directly under
+`run_dir`; subsequent attempts reserve exclusive mode-0700 child directories
+under `run_dir/cover-letter-attempts/attempt*` via pinned no-follow descriptors
+while preserving validated preparation reuse, earlier/partial exports, explicit
+CLI overwrite semantics, and safe partial-output disclosure in UI and CLI.
+Synthetic verification passed (`110` focused module tests; `317/317` focused
+synthetic gate; `1,658/1,658` full isolated synthetic gate, `7` private
+exclusions, `0` warnings, `pip check` clean). Local independent review
+observation on direct-CLI partial-output disclosure resolved via per-invocation
+write tracking; separate `umask 0000` observation on untouched
+`tools/recovery/test_checkpoint.py` (`25/25` pass under `umask 022`) recorded
+in D01 validation. Independent GitHub review, `$push` publication, final
+acceptance, `B3` acceptance, `D02`–`D10`, and `B4`–`B6` remain pending. All
+edits remain unstaged and uncommitted.
+
 ## 2026-12-17 · autonomous-personal-readiness-1 · owner decisions
 
 The owner confirmed Phase A accepted and integrated through PR #5 at

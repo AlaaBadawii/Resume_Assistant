@@ -399,7 +399,21 @@ def _with_validation_summary(advice: str, error: Exception) -> str:
     return f'{advice} {summary}' if summary else advice
 
 
+_PARTIAL_LETTER_NOTICE = (
+    'Partial files from this attempt were kept privately, apart from earlier letter exports, and are '
+    'not offered for download. Earlier letter exports are unchanged. Retry to create a complete set in a new folder.'
+)
+
+
 def _friendly_error_summary(error: Exception) -> tuple[str, str]:
+    '''Add the content-free partial-output notice for a failed letter attempt.'''
+    heading, detail = _stage_error_summary(error)
+    if isinstance(error, PipelineStageError) and error.partial_output is True:
+        detail = f'{detail} {_PARTIAL_LETTER_NOTICE}'
+    return heading, detail
+
+
+def _stage_error_summary(error: Exception) -> tuple[str, str]:
     '''Only application-owned guidance and a numeric HTTP status may reach logs/UI.'''
     stage = None
     if isinstance(error, PipelineStageError):

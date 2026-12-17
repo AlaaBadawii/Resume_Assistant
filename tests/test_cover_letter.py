@@ -691,3 +691,451 @@ def test_real_writer_workflow_and_corrupt_preparation(tmp_path, offline_project)
         assert 'Blocked' in status and pdf is None and docx is None
         assert str(tmp_path) not in audit
     assert len(offline_project.calls) == 5
+
+
+# --- D01 · letter-export-isolation regressions (synthetic only) ---------------
+
+_ATTEMPTS = 'cover-letter-attempts'
+
+
+def _letter_paths(result):
+    return (result.cover_letter_json_path, result.cover_letter_docx_path, result.cover_letter_pdf_path)
+
+
+def _fingerprint(paths):
+    '''Record inode and bytes; os.replace or rewriting changes at least one.'''
+    return {path: (path.stat().st_ino, path.read_bytes()) for path in paths}
+
+
+def _assert_unchanged(recorded):
+    for path, (inode, data) in recorded.items():
+        assert path.is_file() and not path.is_symlink()
+        assert (path.stat().st_ino, path.read_bytes()) == (inode, data)
+
+
+def _page_width(docx_path):
+    return round(Document(docx_path).sections[0].page_width.mm)
+
+
+def _expected_width(size):
+    return round(docx_renderer.PAGE_SIZES[size][0].mm)
+
+
+def _failing_pdf(*_args, **_kwargs):
+    raise docx_renderer.PdfRenderError('synthetic converter failure /private/marker')
+
+
+def test_d01_repeat_and_paper_change_isolate_each_letter_attempt(tmp_path, offline_project):
+    '''D01-R01 / D01-AC1: repeated and paper-size-changed letters keep earlier exports.'''
+    with patch.object(docx_renderer, 'render_cover_letter_pdf', side_effect=_fake_pdf_writer(1)):
+        first = pipeline_module.run_cover_letter_pipeline(JOB_TEXT, page_size='A4', project_root=tmp_path)
+        recorded = _fingerprint(_letter_paths(first))
+        repeat = pipeline_module.run_cover_letter_pipeline(JOB_TEXT, page_size='A4', project_root=tmp_path)
+        letter = pipeline_module.run_cover_letter_pipeline(JOB_TEXT, page_size='Letter', project_root=tmp_path)
+
+    # One analysis, three drafts; preparation reused for identical inputs.
+    assert len(offline_project.calls) == 4
+    assert not first.prepared_cache_reused and repeat.prepared_cache_reused and letter.prepared_cache_reused
+    assert first.run_dir == repeat.run_dir == letter.run_dir
+    # First export stays directly under run_dir for compatibility.
+    assert all(path.parent == first.run_dir for path in _letter_paths(first))
+    sets = [_letter_paths(result) for result in (first, repeat, letter)]
+    assert len({path for paths in sets for path in paths}) == 9
+    for result in (repeat, letter):
+        folder = result.cover_letter_json_path.parent
+        assert folder.parent == first.run_dir / _ATTEMPTS
+        assert all(path.parent == folder for path in _letter_paths(result))
+        assert stat.S_IMODE(folder.stat().st_mode) == 0o700
+        assert stat.S_IMODE(folder.parent.stat().st_mode) == 0o700
+    for paths in sets:
+        for path in paths:
+            assert stat.S_IMODE(path.stat().st_mode) == 0o600
+    _assert_unchanged(recorded)
+    assert _page_width(first.cover_letter_docx_path) == _expected_width('A4')
+    assert _page_width(letter.cover_letter_docx_path) == _expected_width('Letter')
+    assert first.cover_letter_docx_path.name == letter.cover_letter_docx_path.name  # recruiter stem retained
+
+
+def test_d01_late_conversion_failure_preserves_prior_set_and_discloses_partial(tmp_path, offline_project):
+    '''D01-R02 / D01-AC2: a late failure neither mixes files nor serves stale paths.'''
+    with patch.object(docx_renderer, 'render_cover_letter_pdf', side_effect=_fake_pdf_writer(1)):
+        first = pipeline_module.run_cover_letter_pipeline(JOB_TEXT, page_size='A4', project_root=tmp_path)
+    recorded = _fingerprint(_letter_paths(first))
+    run_listing = sorted(path.name for path in first.run_dir.iterdir())
+
+    with patch.object(docx_renderer, 'render_cover_letter_pdf', side_effect=_failing_pdf):
+        with pytest.raises(pipeline_module.PipelineStageError) as caught:
+            pipeline_module.run_cover_letter_pipeline(JOB_TEXT, page_size='Letter', project_root=tmp_path)
+    assert caught.value.stage == 5 and caught.value.partial_output is True
+    _assert_unchanged(recorded)
+    # Only the reserved attempt folder is new in run_dir; no Letter DOCX beside the A4 PDF.
+    assert sorted(path.name for path in first.run_dir.iterdir()) == sorted([*run_listing, _ATTEMPTS])
+    (failed,) = list((first.run_dir / _ATTEMPTS).iterdir())
+    partial = sorted(path.name for path in failed.iterdir())
+    assert 'cover_letter.json' in partial and any(name.endswith('_Cover_Letter.docx') for name in partial)
+    assert not any(name.endswith('.pdf') for name in partial)
+    partial_recorded = _fingerprint(list(failed.iterdir()))
+
+    def raising_pipeline(**_kwargs):
+        raise caught.value
+
+    status, pdf, docx, audit, text = ui_module.generate_cover_letter_handler(
+        JOB_TEXT, pipeline_fn=raising_pipeline)
+    assert pdf is None and docx is None and text == ''
+    for message in (status, audit):
+        assert 'PDF Export Failed' in message
+        assert 'Partial files from this attempt' in message and 'not offered for download' in message
+        assert str(tmp_path) not in message and '/private/marker' not in message
+
+    with patch.object(docx_renderer, 'render_cover_letter_pdf', side_effect=_fake_pdf_writer(1)):
+        retry = pipeline_module.run_cover_letter_pipeline(JOB_TEXT, page_size='Letter', project_root=tmp_path)
+    folder = retry.cover_letter_json_path.parent
+    assert folder.parent == first.run_dir / _ATTEMPTS and folder != failed
+    assert all(path.parent == folder and path.is_file() for path in _letter_paths(retry))
+    assert _page_width(retry.cover_letter_docx_path) == _expected_width('Letter')
+    assert retry.cover_letter_pdf_path.read_bytes().startswith(b'%PDF')
+    _assert_unchanged(recorded)
+    _assert_unchanged(partial_recorded)
+
+
+def test_d01_partial_first_export_then_retry_uses_new_attempt(tmp_path, offline_project):
+    '''D01-R02 / D01-AC2: a partial first export is preserved and the retry is coherent.'''
+    with patch.object(docx_renderer, 'render_cover_letter_pdf', side_effect=_failing_pdf):
+        with pytest.raises(pipeline_module.PipelineStageError) as caught:
+            pipeline_module.run_cover_letter_pipeline(JOB_TEXT, project_root=tmp_path)
+    assert caught.value.partial_output is True
+    (run_dir,) = list((tmp_path / 'data/private/processed/runs').iterdir())
+    partial = [path for path in run_dir.iterdir()
+               if path.name == 'cover_letter.json' or path.name.endswith('_Cover_Letter.docx')]
+    assert len(partial) == 2
+    partial_recorded = _fingerprint(partial)
+
+    with patch.object(docx_renderer, 'render_cover_letter_pdf', side_effect=_fake_pdf_writer(1)):
+        retry = pipeline_module.run_cover_letter_pipeline(JOB_TEXT, project_root=tmp_path)
+    assert retry.prepared_cache_reused and retry.run_dir == run_dir
+    assert len(offline_project.calls) == 3
+    folder = retry.cover_letter_json_path.parent
+    assert folder.parent == run_dir / _ATTEMPTS
+    assert {path.parent for path in _letter_paths(retry)} == {folder}
+    assert not set(_letter_paths(retry)) & set(partial)
+    _assert_unchanged(partial_recorded)
+
+
+@pytest.mark.parametrize('earlier', [False, True])
+def test_d01_failure_before_writing_makes_no_partial_claim(tmp_path, offline_project, monkeypatch, earlier):
+    '''D01-R02 / D01-AC2: failure before any letter write is not reported as partial.'''
+    recorded = {}
+    if earlier:
+        with patch.object(docx_renderer, 'render_cover_letter_pdf', side_effect=_fake_pdf_writer(1)):
+            first = pipeline_module.run_cover_letter_pipeline(JOB_TEXT, project_root=tmp_path)
+        recorded = _fingerprint(_letter_paths(first))
+
+    def fail_draft(**_kwargs):
+        raise CoverLetterGenerationError(f'synthetic draft failure {CONTACT_EMAIL}')
+
+    monkeypatch.setattr(cli_module, 'run_generate_cover_letter', fail_draft)
+    with pytest.raises(pipeline_module.PipelineStageError) as caught:
+        pipeline_module.run_cover_letter_pipeline(JOB_TEXT, project_root=tmp_path, sleep_fn=lambda _s: None)
+    assert caught.value.stage == 5 and caught.value.partial_output is False
+    _assert_unchanged(recorded)
+
+    def raising_pipeline(**_kwargs):
+        raise caught.value
+
+    status, pdf, docx, audit, _ = ui_module.generate_cover_letter_handler(JOB_TEXT, pipeline_fn=raising_pipeline)
+    assert pdf is None and docx is None
+    assert 'Partial files' not in audit and CONTACT_EMAIL not in audit and CONTACT_EMAIL not in status
+
+
+def test_d01_concurrent_letter_attempts_receive_unique_destinations(tmp_path, offline_project):
+    '''D01-R03 / D01-AC3: overlapping submissions on one root never share files.'''
+    from concurrent.futures import ThreadPoolExecutor
+
+    with patch.object(docx_renderer, 'render_cover_letter_pdf', side_effect=_fake_pdf_writer(1)):
+        first = pipeline_module.run_cover_letter_pipeline(JOB_TEXT, project_root=tmp_path)
+        recorded = _fingerprint(_letter_paths(first))
+        with ThreadPoolExecutor(3) as pool:
+            results = list(pool.map(
+                lambda size: pipeline_module.run_cover_letter_pipeline(
+                    JOB_TEXT, page_size=size, project_root=tmp_path),
+                ['A4', 'Letter', 'Letter']))
+    assert len(offline_project.calls) == 5
+    folders = {result.cover_letter_json_path.parent for result in results}
+    assert len(folders) == 3 and all(folder.parent == first.run_dir / _ATTEMPTS for folder in folders)
+    for result, size in zip(results, ['A4', 'Letter', 'Letter']):
+        assert {path.parent for path in _letter_paths(result)} == {result.cover_letter_json_path.parent}
+        assert _page_width(result.cover_letter_docx_path) == _expected_width(size)
+        assert all(stat.S_IMODE(path.stat().st_mode) == 0o600 for path in _letter_paths(result))
+        assert json.loads(result.cover_letter_json_path.read_text())['content']['sign_off'] == 'Sincerely,'
+    _assert_unchanged(recorded)
+
+
+@pytest.mark.parametrize('target', [_ATTEMPTS, 'letter_component'])
+def test_d01_redirected_letter_destinations_fail_safely(tmp_path, offline_project, target):
+    '''D01-R03 / D01-AC3: symlinked attempt folders or components are never followed.'''
+    with patch.object(docx_renderer, 'render_cover_letter_pdf', side_effect=_fake_pdf_writer(1)):
+        first = pipeline_module.run_cover_letter_pipeline(JOB_TEXT, project_root=tmp_path)
+    outside = tmp_path / 'outside'
+    outside.mkdir()
+    outside.chmod(0o750)
+    if target == _ATTEMPTS:
+        (first.run_dir / _ATTEMPTS).symlink_to(outside, target_is_directory=True)
+    else:
+        # Replace the earlier export with a redirect; it must count as occupied, not be overwritten.
+        moved = outside / 'previous.docx'
+        first.cover_letter_docx_path.rename(moved)
+        first.cover_letter_docx_path.symlink_to(moved)
+        first.cover_letter_json_path.unlink()
+        first.cover_letter_pdf_path.unlink()
+    before = moved.read_bytes() if target != _ATTEMPTS else None
+
+    with patch.object(docx_renderer, 'render_cover_letter_pdf', side_effect=_fake_pdf_writer(1)):
+        if target == _ATTEMPTS:
+            with pytest.raises(pipeline_module.PipelineStageError) as caught:
+                pipeline_module.run_cover_letter_pipeline(JOB_TEXT, project_root=tmp_path)
+            assert caught.value.stage == 5 and caught.value.partial_output is False
+            assert list(outside.iterdir()) == []
+        else:
+            retry = pipeline_module.run_cover_letter_pipeline(JOB_TEXT, project_root=tmp_path)
+            assert retry.cover_letter_docx_path.parent.parent == first.run_dir / _ATTEMPTS
+            assert moved.read_bytes() == before and first.cover_letter_docx_path.is_symlink()
+            assert sorted(path.name for path in outside.iterdir()) == ['previous.docx']
+    assert stat.S_IMODE(outside.stat().st_mode) == 0o750
+
+
+def test_d01_explicit_cli_destinations_keep_overwrite_semantics(tmp_path, prepared_bundle):
+    '''Owner-chosen CLI paths are still replaced in place; no attempt folders are created.'''
+    processed = tmp_path / 'data' / 'private' / 'processed'
+    transport = CoverLetterTransport()
+    real_client = AgentRouterClient
+    outputs = dict(output_json_path=processed / 'out' / 'letter.json',
+                   output_docx_path=processed / 'out' / 'letter.docx')
+    with patch.object(cli_module, 'AgentRouterClient', lambda config: real_client(config, http_post=transport)):
+        for size in ('A4', 'Letter'):
+            cli_module.run_generate_cover_letter(
+                plan_path=processed / 'section_plan.json',
+                candidate_evidence_path=processed / 'candidate_evidence.json',
+                page_size=size, **outputs)
+    assert sorted(path.name for path in (processed / 'out').iterdir()) == ['letter.docx', 'letter.json']
+    assert _page_width(outputs['output_docx_path']) == _expected_width('Letter')
+    assert not (processed / _ATTEMPTS).exists()
+
+
+def test_d01_ui_downloads_match_each_attempt_and_survive_later_attempts(tmp_path, offline_project, monkeypatch):
+    '''D01-AC1 / D01-AC2 / D01-AC3: UI downloads isolate attempts and clear links on failure.'''
+    monkeypatch.setenv('GRADIO_ANALYTICS_ENABLED', 'False')
+    monkeypatch.setenv('GRADIO_TEMP_DIR', str(tmp_path / 'downloads'))
+    app = ui_module.build_app(project_root=tmp_path)
+    click = next(fn for fn in app.fns.values() if fn.fn and fn.fn.__name__ == '_cover_letter_click')
+    downloads = []
+    with patch.object(docx_renderer, 'render_cover_letter_pdf', side_effect=_fake_pdf_writer(1)):
+        data_a4 = asyncio.run(app.process_api(click, [JOB_TEXT, 'compact-1page', 'A4', 3, 6, False]))['data']
+        assert 'Human review required' in data_a4[0]
+        downloads.append((Path(data_a4[1]['path']), Path(data_a4[2]['path'])))
+    first_dl_bytes = (downloads[0][0].read_bytes(), downloads[0][1].read_bytes())
+
+    with patch.object(docx_renderer, 'render_cover_letter_pdf', side_effect=_failing_pdf):
+        failed = asyncio.run(app.process_api(click, [JOB_TEXT, 'compact-1page', 'Letter', 3, 6, False]))['data']
+    assert failed[1] is None and failed[2] is None and failed[4] == ''
+    assert 'Partial files from this attempt' in failed[0] and 'Partial files from this attempt' in failed[3]
+    assert str(tmp_path) not in failed[3] and '/private/marker' not in failed[3]
+    assert (downloads[0][0].read_bytes(), downloads[0][1].read_bytes()) == first_dl_bytes
+
+    with patch.object(docx_renderer, 'render_cover_letter_pdf', side_effect=_fake_pdf_writer(1)):
+        data_letter = asyncio.run(app.process_api(click, [JOB_TEXT, 'compact-1page', 'Letter', 3, 6, False]))['data']
+        assert 'Human review required' in data_letter[0]
+        downloads.append((Path(data_letter[1]['path']), Path(data_letter[2]['path'])))
+
+    runs = list((tmp_path / 'data/private/processed/runs').iterdir())
+    assert len(runs) == 1
+    attempts = sorted((runs[0] / _ATTEMPTS).iterdir())
+    assert len(attempts) == 2  # failed partial attempt + successful retry attempt
+    for (pdf, docx), folder in zip(downloads, (runs[0], attempts[1])):
+        assert stat.S_IMODE(pdf.stat().st_mode) == 0o600 and stat.S_IMODE(docx.stat().st_mode) == 0o600
+        assert docx.read_bytes() == (folder / docx.name).read_bytes()
+        assert pdf.read_bytes() == (folder / pdf.name).read_bytes()
+    assert _page_width(downloads[0][1]) == _expected_width('A4')
+    assert _page_width(downloads[1][1]) == _expected_width('Letter')
+
+
+@pytest.mark.parametrize('change', ['job', 'source'])
+def test_d01_changed_job_or_source_rebuilds_without_touching_prior_letter(tmp_path, offline_project, change):
+    '''D01-R01 / D01-AC1: changing job text or Master source rebuilds preparation cleanly.'''
+    with patch.object(docx_renderer, 'render_cover_letter_pdf', side_effect=_fake_pdf_writer(1)):
+        first = pipeline_module.run_cover_letter_pipeline(JOB_TEXT, project_root=tmp_path)
+        recorded = _fingerprint(_letter_paths(first))
+        next_job = JOB_TEXT
+        if change == 'job':
+            next_job = JOB_TEXT + '\nAdditional synthetic note for distinct job input.\n'
+        else:
+            master = tmp_path / 'data' / 'private' / 'Master_Resume.docx'
+            doc = _candidate_document()
+            doc.add_paragraph('Synthetic additional project detail for source change check.')
+            doc.save(master)
+        second = pipeline_module.run_cover_letter_pipeline(next_job, project_root=tmp_path)
+    assert not second.prepared_cache_reused and second.run_dir != first.run_dir
+    assert len(offline_project.calls) == 4
+    _assert_unchanged(recorded)
+
+
+def test_d01_cli_late_pdf_failure_discloses_partial_output_safely(tmp_path, prepared_bundle, monkeypatch, capsys):
+    '''D01-R02 / D01-AC2: CLI reports safe partial-output and retry guidance on late PDF failure.'''
+    processed = tmp_path / 'data' / 'private' / 'processed'
+    transport = CoverLetterTransport()
+    monkeypatch.setattr(cli_module, 'AgentRouterClient', lambda cfg: AgentRouterClient(cfg, http_post=transport))
+    out_json = processed / 'cli_partial' / 'letter.json'
+    out_docx = processed / 'cli_partial' / 'letter.docx'
+    out_pdf = processed / 'cli_partial' / 'letter.pdf'
+
+    with patch.object(docx_renderer, 'render_cover_letter_pdf', side_effect=_failing_pdf):
+        code = cli_module.main([
+            'generate-cover-letter',
+            '--plan', str(processed / 'section_plan.json'),
+            '--candidate-evidence', str(processed / 'candidate_evidence.json'),
+            '--output-json', str(out_json),
+            '--output-docx', str(out_docx),
+            '--output-pdf', str(out_pdf),
+        ])
+    assert code == 2
+    output = capsys.readouterr().out
+    assert 'partial cover letter outputs' in output and 'retry' in output.lower()
+    assert str(tmp_path) not in output and NAME not in output and CONTACT_EMAIL not in output
+    assert out_json.is_file() and out_docx.is_file() and not out_pdf.exists()
+
+    # Pre-write PDF-only failure must not make a false partial claim.
+    with patch.object(docx_renderer, 'render_cover_letter_pdf', side_effect=_failing_pdf):
+        code_pdf_only = cli_module.main([
+            'generate-cover-letter',
+            '--plan', str(processed / 'section_plan.json'),
+            '--candidate-evidence', str(processed / 'candidate_evidence.json'),
+            '--output-json', str(processed / 'cli_pdf_only' / 'letter.json'),
+            '--output-pdf', str(processed / 'cli_pdf_only' / 'letter.pdf'),
+        ])
+    assert code_pdf_only == 2
+    out_only = capsys.readouterr().out
+    assert 'partial cover letter outputs' not in out_only
+    assert not (processed / 'cli_pdf_only' / 'letter.json').exists()
+
+
+def test_d01_concurrent_distinct_roots_isolate_cover_letters(tmp_path, monkeypatch):
+    '''D01-R03 / D01-AC3: concurrent cover-letter runs on distinct roots remain confined.'''
+    from concurrent.futures import ThreadPoolExecutor
+
+    monkeypatch.setenv('LLM_PROVIDER', 'responses')
+    monkeypatch.setenv('AGENTROUTER_API_KEY', 'sk-synthetic-offline')
+    monkeypatch.setenv('AGENTROUTER_BASE_URL', 'https://provider.example.invalid/v1')
+    monkeypatch.setenv('AGENTROUTER_MODEL', 'synthetic-generation-model')
+    transport = CoverLetterTransport()
+    real_client = AgentRouterClient
+    monkeypatch.setattr(cli_module, 'AgentRouterClient', lambda cfg: real_client(cfg, http_post=transport))
+
+    roots = [tmp_path / 'root_a', tmp_path / 'root_b']
+    for root in roots:
+        master = root / 'data' / 'private' / 'Master_Resume.docx'
+        master.parent.mkdir(parents=True, exist_ok=True)
+        _candidate_document().save(master)
+
+    with patch.object(docx_renderer, 'render_cover_letter_pdf', side_effect=_fake_pdf_writer(1)):
+        with ThreadPoolExecutor(2) as pool:
+            results = list(pool.map(
+                lambda pair: pipeline_module.run_cover_letter_pipeline(
+                    JOB_TEXT, page_size=pair[1], project_root=pair[0]),
+                [(roots[0], 'A4'), (roots[1], 'Letter')]))
+    for root, size, result in zip(roots, ('A4', 'Letter'), results):
+        for path in _letter_paths(result):
+            assert path.is_relative_to(root / 'data' / 'private' / 'processed' / 'runs')
+            assert stat.S_IMODE(path.stat().st_mode) == 0o600
+        assert _page_width(result.cover_letter_docx_path) == _expected_width(size)
+
+
+@pytest.mark.parametrize('scenario', [
+    'json_then_docx_fail',
+    'pdf_only_then_json_fail',
+    'json_docx_then_pdf_oserror',
+    'preexisting_prewrite_fail',
+])
+def test_d01_cli_partial_output_tracks_actual_invocation_writes(
+    tmp_path, prepared_bundle, monkeypatch, capsys, scenario
+):
+    '''D01-R02 / D01-AC2: CLI discloses partial writes per invocation without false positives.'''
+    from resume_assistant.private_output import PrivateOutput, PrivateOutputError
+
+    processed = tmp_path / 'data' / 'private' / 'processed'
+    transport = CoverLetterTransport()
+    monkeypatch.setattr(cli_module, 'AgentRouterClient', lambda cfg: AgentRouterClient(cfg, http_post=transport))
+
+    out_dir = processed / f'cli_{scenario}'
+    out_json = out_dir / 'letter.json'
+    out_docx = out_dir / 'letter.docx'
+    out_pdf = out_dir / 'letter.pdf'
+
+    argv = [
+        'generate-cover-letter',
+        '--plan', str(processed / 'section_plan.json'),
+        '--candidate-evidence', str(processed / 'candidate_evidence.json'),
+        '--output-json', str(out_json),
+    ]
+
+    if scenario == 'json_then_docx_fail':
+        argv.extend(['--output-docx', str(out_docx), '--output-pdf', str(out_pdf)])
+        monkeypatch.setattr(
+            PrivateOutput,
+            'write_bytes',
+            lambda self, _payload: (_ for _ in ()).throw(PrivateOutputError('synthetic docx write error')),
+        )
+        with patch.object(docx_renderer, 'render_cover_letter_pdf', side_effect=_fake_pdf_writer(1)):
+            code = cli_module.main(argv)
+        output = capsys.readouterr().out
+        assert code == 2
+        assert 'partial cover letter outputs (JSON)' in output and 'retry' in output.lower()
+        assert out_json.is_file() and not out_docx.exists() and not out_pdf.exists()
+
+    elif scenario == 'pdf_only_then_json_fail':
+        argv.extend(['--output-pdf', str(out_pdf)])
+        monkeypatch.setattr(
+            PrivateOutput,
+            'write_json',
+            lambda self, _payload, **_kw: (_ for _ in ()).throw(PrivateOutputError('synthetic json write error')),
+        )
+        with patch.object(docx_renderer, 'render_cover_letter_pdf', side_effect=_fake_pdf_writer(1)):
+            code = cli_module.main(argv)
+        output = capsys.readouterr().out
+        assert code == 2
+        assert 'partial cover letter outputs (PDF)' in output and 'retry' in output.lower()
+        assert out_pdf.is_file() and not out_json.exists()
+
+    elif scenario == 'json_docx_then_pdf_oserror':
+        argv.extend(['--output-docx', str(out_docx), '--output-pdf', str(out_pdf)])
+        def _oserror_pdf(*_args, **_kwargs):
+            raise OSError('synthetic disk full /private/marker')
+        with patch.object(docx_renderer, 'render_cover_letter_pdf', side_effect=_oserror_pdf):
+            code = cli_module.main(argv)
+        output = capsys.readouterr().out
+        assert code == 3
+        assert 'cover letter generation failed: OSError' in output
+        assert 'partial cover letter outputs (JSON/DOCX)' in output and 'retry' in output.lower()
+        assert '/private/marker' not in output
+        assert out_json.is_file() and out_docx.is_file() and not out_pdf.exists()
+
+    else:
+        # Negative control: pre-existing files at destinations must not trigger a partial notice
+        # when this invocation fails before writing any artifact.
+        out_dir.mkdir(parents=True, exist_ok=True)
+        out_json.write_bytes(b'{"prior": true}')
+        out_docx.write_bytes(b'PRIOR_DOCX')
+        out_pdf.write_bytes(b'%PDF-PRIOR')
+        recorded = _fingerprint((out_json, out_docx, out_pdf))
+        argv.extend(['--output-docx', str(out_docx), '--output-pdf', str(out_pdf)])
+        monkeypatch.setattr(
+            cli_module,
+            'generate_cover_letter',
+            lambda *_a, **_kw: (_ for _ in ()).throw(CoverLetterGenerationError('synthetic pre-write failure')),
+        )
+        with patch.object(docx_renderer, 'render_cover_letter_pdf', side_effect=_fake_pdf_writer(1)):
+            code = cli_module.main(argv)
+        output = capsys.readouterr().out
+        assert code == 2
+        assert 'partial cover letter outputs' not in output
+        _assert_unchanged(recorded)
+
+    assert str(tmp_path) not in output and NAME not in output and CONTACT_EMAIL not in output
