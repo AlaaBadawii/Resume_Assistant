@@ -6,4 +6,5 @@ contracts and independent findings. Correct and retest material failures.
 bind evidence to external manifest and test clean destination restoration.
 
 Steps 1–3 completed. The private handoff retains the exact recovery result.
-All Phase A dependencies remain local and unaccepted by the owner.
+At A10 these dependencies were local. The [owner ledger](../../../docs/PROJECT_STATUS.md)
+records subsequent Phase A acceptance and integration through PR #5.

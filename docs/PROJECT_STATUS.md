@@ -1,3 +1,22 @@
+## 2026-12-17 · autonomous-personal-readiness-1 · owner decisions
+
+The owner confirmed Phase A accepted and integrated through PR #5 at
+`57fcd08866e658546f8f9a6ebdb99c838ab8f84c`. The reconciled checkout and
+local origin/main matched that merge. Earlier local-only reports below
+describe their original checkpoints.
+
+The owner explicitly accepted [B1](../specs/features/current-source-regeneration/validation.md)
+after local regeneration. The subsequent bounded grant covered local
+[B2 evaluation](../specs/features/compact-document-usability/validation.md)
+and independent [B3 checks](../specs/features/workflow-cache-acceptance/validation.md).
+B2 acceptance is blocked. Formal B3 awaits B2 and owner workflow review.
+[Findings](../specs/engineering/phase-b-findings.md) D01 and D02 remain open.
+The owner requested both proposals together for continuity. No implementation,
+further private execution, publication or B4–B6 approval follows from this record.
+See the [feature index](../specs/features/README.md) for sequencing.
+
+### Historical Phase A checkpoints
+
 ## a10 · phase-a-readiness-review · LOCAL TECHNICALLY VERIFIED
 
 See specs/features/phase-a-readiness-review/validation.md. Next owner review and restricted B1 decision.

@@ -1,4 +1,9 @@
 # A10 evidence
+
+The evidence below describes the pre-merge checkpoint. See the
+[owner ledger](../../../docs/PROJECT_STATUS.md) for PR #5 integration and
+[feature index](../README.md) for subsequent Phase B decisions.
+
 Use verification-baseline commands and the A0 recovery guide. Require
 exact result reconciliation and restored file content and mode equality.
 

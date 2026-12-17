@@ -1,6 +1,6 @@
 # B2 · compact-document-usability · M3
 
-Preparation delegated by charter v1, December 16 continuation. Execution blocked.
+BLOCKED · evaluated, owner acceptance pending. See [evaluation evidence](validation.md).
 
 Dependencies include B1 accepted, A7 and A9 export checks.
 

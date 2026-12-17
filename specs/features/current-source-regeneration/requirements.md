@@ -1,6 +1,6 @@
 # B1 · current-source-regeneration · M2
 
-Preparation delegated by charter v1, December 16 continuation. Execution blocked.
+ACCEPTED by owner. See [evaluation evidence](validation.md).
 
 Dependencies include A10, owner decision on acceptance/integration prerequisites, A2/A3 publication regressions.
 

@@ -1,20 +1,37 @@
-## a10 · phase-a-readiness-review · LOCAL TECHNICALLY VERIFIED
+# Feature index · autonomous-personal-readiness-1
 
-See specs/features/phase-a-readiness-review/validation.md. Next owner review and restricted B1 decision.
+## Current sequence · 2026-12-17
 
-## Phase B · prepared only, execution blocked
+[A10](phase-a-readiness-review/validation.md) and Phase A are INTEGRATED via PR #5.
+See the [owner ledger](../../docs/PROJECT_STATUS.md), [handoff](../engineering/phase-b-handoff.md)
+and [Phase B authorization sheet](phase-a-readiness-review/phase-b.md).
 
-[Authorization and evaluation record](phase-a-readiness-review/phase-b.md)
+| M2–M3 package | Status and dependencies |
+|---|---|
+| B1 [current-source-regeneration](current-source-regeneration/validation.md) | ACCEPTED following A10, A2/A3 and explicit canonical authority. |
+| B2 [compact-document-usability](compact-document-usability/validation.md) | BLOCKED after evaluation on accepted B1 and A7/A9. Resolve D02, review findings and obtain owner layout acceptance. |
+| B3 [workflow-cache-acceptance](workflow-cache-acceptance/validation.md) | BLOCKED. Independent checks used A4/A8. Formal evaluation requires accepted B2, D01 correction and owner workflow review. |
+| D01 [letter-export-isolation](letter-export-isolation/spec.md) | AWAITING SPECIFICATION APPROVAL. M3, B3 AC2, A4/A8. Proposed first to protect successful exports. |
+| D02 [course-title-integrity](course-title-integrity/spec.md) | AWAITING SPECIFICATION APPROVAL. M3, B2 AC2, B1 and A5. Proposed second, technically independent of D01. |
 
-- B1 [current-source-regeneration](current-source-regeneration/spec.md) · A10, owner decision on acceptance/integration prerequisites, A2/A3 publication regressions
-- B2 [compact-document-usability](compact-document-usability/spec.md) · B1 accepted, A7 and A9 export checks
-- B3 [workflow-cache-acceptance](workflow-cache-acceptance/spec.md) · B2 accepted and A4/A8 concurrency, corruption and reuse checks
+Owner requested both proposals before B2/B3 acceptance to address the
+[blocking findings](../engineering/phase-b-findings.md). Neither requires
+acceptance of the affected evaluation to propose a fix. Complete each
+feature's review and integration gates before starting the next one.
+
+### B4–B6 · PLANNED, unexecuted and blocked by prerequisites
+
 - B4a [resume-quality-evaluation](resume-quality-evaluation/spec.md) · B1–B3 accepted and A5 grounding and repair checks
 - B4b [letter-quality-evaluation](letter-quality-evaluation/spec.md) · B1–B3 accepted and A5 letter projection and validation checks, independent of B4a
 - B5 [personal-use-pilot](personal-use-pilot/spec.md) · B4a and B4b accepted, B3 workflow checks and owner confirmation of targets
 - B6 [personal-readiness-closeout](personal-readiness-closeout/spec.md) · B5 completed, B1–B5 records available and A10 evidence current
 
-Earlier status entries follow in reverse order.
+## Historical status entries in reverse order
+
+### a10 · phase-a-readiness-review · LOCAL TECHNICALLY VERIFIED
+
+The December 16 [A10 assessment](phase-a-readiness-review/validation.md)
+preceded owner review, integration and the restricted B1 decision.
 
 ## a9 · synthetic-document-usability · LOCAL TECHNICALLY VERIFIED
 
@@ -48,7 +65,7 @@ See specs/features/publication-integrity-validation/validation.md. Next A4.
 
 See specs/features/publication-boundary-hardening/validation.md. Next A3.
 
-## Current authority · December 16 Phase A continuation
+## Historical authority · December 16 Phase A continuation
 
 Compact scoring 2.1.1 was accepted and integrated via PR #4. The owner
 authorized charter v1 through A10, F01–07, sequential local checkpoints,
@@ -79,7 +96,7 @@ M0/M1 A1 [verification-reproducibility](verification-reproducibility/spec.md) �
 M0 A0 [mission-checkpoint-setup](mission-checkpoint-setup/spec.md) uses af30936
 as a local prerequisite only. Implemented for local review. A1–A10 excluded.
 
-# Authoritative feature index
+## Historical feature inventory before PRs #4 and #5
 
 This index owns current feature navigation and stage/blocker information.
 Detailed approvals and evidence are linked, with historical decisions preserved.
@@ -99,7 +116,7 @@ does not grant implementation or acceptance approval.
 | [document-export](document-export/spec.md) | M3 | Template missions 1–1.2, Phase 4 core, Phase 4.4 and follow-up R | ACCEPTED core. IMPLEMENTED — AWAITING REVIEW (legacy stage) for compact fitting, cold export and naming. | Existing runtime and preceding artifact stages |
 | [local-workflow](local-workflow/spec.md) | M3 | Phase 5/5.1, follow-ups R,T, Phase 6 UI | IMPLEMENTED — AWAITING REVIEW (legacy stage). Workflow and independent review scope still need confirmation from their cited records. | Existing runtime and preceding artifact stages |
 
-## Current acceptance and integration
+## Historical acceptance and integration
 
 The owner accepted all implementation present at 52f361c, including inherited
 application changes; PR #2 integrated that exact tree at 279a0aa. This supersedes
@@ -113,7 +130,7 @@ Next: [compact-scoring-correction](compact-scoring-correction/spec.md), parent M
 follow-up to evidence-selection-remediation; AWAITING FINAL ACCEPTANCE at [af30936](https://github.com/AlaaBadawii/Resume_Assistant/commit/af30936f7d78781ee4a0fa640cdfa4fc621e6a0f).
 Depends on accepted/integrated current baseline (satisfied). Scoring, policy identity and local-only reevaluations approved on 2026-12-10; the owner reports independent APPROVE WITH NON-BLOCKING OBSERVATIONS. The earlier handoff acceptance has no explicit final feature-acceptance scope after review. Final acceptance and separate merge authorization remain pending. The review link and observation details are outstanding evidence. M2 regeneration requires explicit authority after integration and the publication corrections identified by the audit.
 
-## Active work and engineering records
+## Historical work and engineering records
 
 | Feature | Parent | Current stage and blocker | Next action |
 |---|---|---|---|
@@ -131,7 +148,7 @@ The [2026-12-10 acceptance](../../docs/PROJECT_STATUS.md#governance-acceptance-2
 The next application feature remains the existing remediation; its actionable step is the owner scoring/policy decision, not implementation. Its new three-file
 entry package links the original approved plan/tasks and preserves them intact.
 
-## Proposed later slices
+## Earlier proposed slices
 
 The [final autonomous execution charter](../engineering/autonomous-execution-charter.md)
 now proposes the execution order for autonomous-personal-readiness-1. It awaits
