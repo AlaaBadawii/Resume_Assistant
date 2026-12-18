@@ -423,6 +423,11 @@ class CoverLetterGenerator:
                         ),
                     ) from None
                 input_text = _repair_input(original_input, error.repair_details)
+        if hydrated.projection_warnings:
+            report = GroundingValidationReport(
+                traceability_verified=report.traceability_verified,
+                findings=[*report.findings, *hydrated.projection_warnings],
+            )
         return CoverLetterArtifact(
             schema_version=COVER_LETTER_SCHEMA_VERSION,
             prompt_version=COVER_LETTER_PROMPT_VERSION,

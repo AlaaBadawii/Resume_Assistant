@@ -837,6 +837,12 @@ def _print_generation_summary(
     print('  Human review required. Verify facts and final layout. Citation checks cannot establish semantic support.')
     print(f'  findings_error: {counts.get("error", 0)}')
     print(f'  findings_warning: {counts.get("warning", 0)}')
+    if any(finding.code == 'credential_title_omitted' for finding in report.findings):
+        print(
+            '  note: credential_title_omitted — one or more credential/course '
+            'records were withheld during privacy projection; review source '
+            'credentials locally.'
+        )
     # Export paths may now contain the candidate's name.
     print('  output_json: written')
     if output_docx_path is not None:
@@ -875,6 +881,12 @@ def _print_cover_letter_summary(
     print('  Human review required. Verify facts and final layout. Citation checks cannot establish semantic support.')
     print(f'  findings_error: {counts.get("error", 0)}')
     print(f'  findings_warning: {counts.get("warning", 0)}')
+    if any(finding.code == 'credential_title_omitted' for finding in report.findings):
+        print(
+            '  note: credential_title_omitted — one or more credential/course '
+            'records were withheld during privacy projection; review source '
+            'credentials locally.'
+        )
     print('  output_json: written')
     if output_docx_path is not None:
         print('  output_docx: written')

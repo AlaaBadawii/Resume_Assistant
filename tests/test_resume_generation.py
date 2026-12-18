@@ -1746,6 +1746,7 @@ def test_unselected_technical_skills_catalog_records_enter_provider_input_and_sk
     assert report.traceability_verified is True
     assert not report.findings
 
+
     # Citing an unselected TECHNICAL_SKILL record in summary_sentences remains forbidden.
     bad_summary = _valid_payload(updated_plan, updated_catalog)
     bad_summary['summary_sentences'][0]['evidence_ids'] = [extra_id]
@@ -2539,3 +2540,588 @@ def test_technical_skill_capabilities_subsection_headers_and_punctuation_groundi
     )
     assert report.traceability_verified is True
     assert not report.findings
+
+
+def _append_cert_records(plan, catalog, new_records, new_entries):
+    template_prov = plan.evidence_provenance[0]
+    updated_catalog = catalog.model_copy(update={
+        'evidence_records': [*catalog.evidence_records, *new_records],
+    })
+    added_ids = [rec.evidence_id for rec in new_records]
+    cert_section = next(s for s in plan.ordered_sections if s.section_id == 'certifications')
+    updated_cert = cert_section.model_copy(update={
+        'selected_evidence_ids': [*cert_section.selected_evidence_ids, *added_ids],
+        'entries': [*cert_section.entries, *new_entries],
+    })
+    updated_plan = plan.model_copy(update={
+        'selected_evidence_ids': [*plan.selected_evidence_ids, *added_ids],
+        'ordered_sections': [
+            updated_cert if s.section_id == 'certifications' else s
+            for s in plan.ordered_sections
+        ],
+        'evidence_provenance': [
+            *plan.evidence_provenance,
+            *[
+                template_prov.model_copy(update={
+                    'evidence_id': rec.evidence_id,
+                    'content_sha256': content_sha256(rec.original_content),
+                })
+                for rec in new_records
+            ],
+        ],
+    })
+    return updated_plan, updated_catalog
+
+
+def test_d02_withholds_domain_shaped_course_titles_and_preserves_safe_siblings(pipeline):
+    '''D02-R01/R02: Domain-shaped course titles are withheld whole with local warning while safe siblings stay exact.'''
+    from resume_assistant.models import TableEvidenceContext
+    from resume_assistant.section_plan import PlannedResumeEntry
+
+    paths, *_ = pipeline
+    plan, catalog, snapshot, manifest = _loaded(paths['plan'], paths['candidate'])
+    template = next(
+        rec for rec in catalog.evidence_records
+        if rec.evidence_type == EvidenceType.CERTIFICATION
+    )
+
+    # Unsafe paragraph title, unsafe table row, unsafe multiline cell,
+    # safe sibling row with explicit verify URL cell, safe plain & compound titles,
+    # and safe parent certification with one unsafe child course and one safe sibling course.
+    unsafe_para = template.model_copy(update={
+        'evidence_id': 'd02-unsafe-para',
+        'original_content': 'Example.ai Fundamentals',
+        'table_context': None,
+    })
+    unsafe_row = template.model_copy(update={
+        'evidence_id': 'd02-unsafe-row',
+        'original_content': 'IBM watsonx.ai Lab\nCoursera\nIn Progress',
+        'table_context': TableEvidenceContext(
+            table_index=9, row_index=1, column_count=3,
+            cell_texts=['IBM watsonx.ai Lab', 'Coursera', 'In Progress'],
+        ),
+    })
+    unsafe_multiline = template.model_copy(update={
+        'evidence_id': 'd02-unsafe-multi',
+        'original_content': 'Applied RAG Track\nCourse 2: Fast.ai Deep Learning\nCompleted 2026',
+        'table_context': TableEvidenceContext(
+            table_index=9, row_index=2, column_count=2,
+            cell_texts=['Applied RAG Track\nCourse 2: Fast.ai Deep Learning', 'Completed 2026'],
+        ),
+    })
+    safe_verify_row = template.model_copy(update={
+        'evidence_id': 'd02-safe-verify',
+        'original_content': 'Node.js & Python Systems\nCoursera\nhttps://coursera.example.invalid/verify/123',
+        'table_context': TableEvidenceContext(
+            table_index=9, row_index=3, column_count=3,
+            cell_texts=['Node.js & Python Systems', 'Coursera', 'https://coursera.example.invalid/verify/123'],
+        ),
+    })
+    parent_in_progress = template.model_copy(update={
+        'evidence_id': 'd02-parent-cert',
+        'original_content': 'AI Engineering Certificate (In Progress — 4 of 5 courses completed)',
+        'table_context': None,
+    })
+    child_unsafe = template.model_copy(update={
+        'evidence_id': 'd02-child-unsafe',
+        'original_content': 'Course 3: DeepLearning.AI Agent Workflows',
+        'table_context': None,
+    })
+    child_safe = template.model_copy(update={
+        'evidence_id': 'd02-child-safe',
+        'original_content': 'Course 4: Production Evaluation Systems (Completed)',
+        'table_context': None,
+    })
+    # Entry whose identity itself is unsafe, with a child detail record that must not orphan.
+    orphan_head = template.model_copy(update={
+        'evidence_id': 'd02-orphan-head',
+        'original_content': 'Example.ai Specialist Track',
+        'table_context': None,
+    })
+    orphan_detail = template.model_copy(update={
+        'evidence_id': 'd02-orphan-detail',
+        'original_content': 'Status: Completed 2026',
+        'table_context': None,
+    })
+
+    new_records = [
+        unsafe_para, unsafe_row, unsafe_multiline, safe_verify_row,
+        parent_in_progress, child_unsafe, child_safe, orphan_head, orphan_detail,
+    ]
+    new_entries = [
+        PlannedResumeEntry(
+            entry_id='d02-unsafe-para', source_section_reference='certifications-and-professional-development',
+            identity_evidence_id='d02-unsafe-para', grouping_basis='source_heading',
+            selected_evidence_ids=['d02-unsafe-para'],
+        ),
+        PlannedResumeEntry(
+            entry_id='d02-unsafe-row', source_section_reference='certifications-and-professional-development',
+            identity_evidence_id='d02-unsafe-row', grouping_basis='table_row',
+            selected_evidence_ids=['d02-unsafe-row'],
+        ),
+        PlannedResumeEntry(
+            entry_id='d02-unsafe-multi', source_section_reference='certifications-and-professional-development',
+            identity_evidence_id='d02-unsafe-multi', grouping_basis='table_row',
+            selected_evidence_ids=['d02-unsafe-multi'],
+        ),
+        PlannedResumeEntry(
+            entry_id='d02-safe-verify', source_section_reference='certifications-and-professional-development',
+            identity_evidence_id='d02-safe-verify', grouping_basis='table_row',
+            selected_evidence_ids=['d02-safe-verify'],
+        ),
+        PlannedResumeEntry(
+            entry_id='d02-parent-cert', source_section_reference='certifications-and-professional-development',
+            identity_evidence_id='d02-parent-cert', grouping_basis='source_heading',
+            selected_evidence_ids=['d02-parent-cert', 'd02-child-unsafe', 'd02-child-safe'],
+        ),
+        PlannedResumeEntry(
+            entry_id='d02-orphan-head', source_section_reference='certifications-and-professional-development',
+            identity_evidence_id='d02-orphan-head', grouping_basis='source_heading',
+            selected_evidence_ids=['d02-orphan-head', 'd02-orphan-detail'],
+        ),
+    ]
+    updated_plan, updated_catalog = _append_cert_records(plan, catalog, new_records, new_entries)
+
+    hydrated = hydrate_plan_evidence(updated_plan, updated_catalog, snapshot, manifest)
+    text = hydrated.llm_input_text
+
+    # No shortened or leaked titles reach provider input.
+    for forbidden in (
+        'Example.ai', 'Fundamentals', 'watsonx.ai', 'Fast.ai', 'DeepLearning.AI',
+        'Agent Workflows', 'coursera.example.invalid', 'Status: Completed 2026',
+    ):
+        assert forbidden not in text
+
+    # Omitted records have no aliases (including cascaded orphan detail).
+    for omitted in (
+        'd02-unsafe-para', 'd02-unsafe-row', 'd02-unsafe-multi',
+        'd02-child-unsafe', 'd02-orphan-head', 'd02-orphan-detail',
+    ):
+        assert omitted not in hydrated.evidence_alias_by_id
+        assert omitted in hydrated.omitted_evidence_ids
+
+    # Safe siblings, parent grouping, and completion vs in-progress status survive intact.
+    assert 'd02-safe-verify' in hydrated.evidence_alias_by_id
+    assert 'Node.js & Python Systems' in text
+    assert 'd02-parent-cert' in hydrated.evidence_alias_by_id
+    assert 'AI Engineering Certificate (In Progress — 4 of 5 courses completed)' in text
+    assert 'd02-child-safe' in hydrated.evidence_alias_by_id
+    assert 'Course 4: Production Evaluation Systems (Completed)' in text
+    assert 'AWS Certified Developer' in text
+
+    # Privacy-safe local warning emitted without quoting sensitive titles.
+    assert len(hydrated.projection_warnings) == 1
+    warning = hydrated.projection_warnings[0]
+    assert warning.severity == 'warning'
+    assert warning.code == 'credential_title_omitted'
+    assert warning.location == 'sections.certifications'
+    assert 'Example.ai' not in warning.message
+    assert 'watsonx.ai' not in warning.message
+    assert set(warning.evidence_ids) == {
+        'd02-unsafe-para', 'd02-unsafe-row', 'd02-unsafe-multi',
+        'd02-child-unsafe', 'd02-orphan-head',
+    }
+
+
+def test_d02_resume_repair_preserves_projection_and_surfaces_warning(pipeline):
+    '''D02-R03: Initial and repair resume requests exclude omitted credentials and warnings.'''
+    from resume_assistant.section_plan import PlannedResumeEntry
+
+    paths, *_ = pipeline
+    plan, catalog, snapshot, manifest = _loaded(paths['plan'], paths['candidate'])
+    template = next(
+        rec for rec in catalog.evidence_records
+        if rec.evidence_type == EvidenceType.CERTIFICATION
+    )
+    unsafe = template.model_copy(update={
+        'evidence_id': 'd02-repair-unsafe',
+        'original_content': 'Example.ai Fundamentals (verify@example.invalid)',
+        'table_context': None,
+    })
+    updated_plan, updated_catalog = _append_cert_records(
+        plan, catalog, [unsafe], [
+            PlannedResumeEntry(
+                entry_id='d02-repair-unsafe', source_section_reference='certifications-and-professional-development',
+                identity_evidence_id='d02-repair-unsafe', grouping_basis='source_heading',
+                selected_evidence_ids=['d02-repair-unsafe'],
+            ),
+        ],
+    )
+    hydrated = hydrate_plan_evidence(updated_plan, updated_catalog, snapshot, manifest)
+    valid_raw = _valid_payload(plan, catalog)
+    aliased_valid = _alias_payload(
+        valid_raw,
+        updated_plan,
+        evidence_map=hydrated.evidence_alias_by_id,
+        entry_map=hydrated.entry_alias_by_id,
+    )
+    bad_first = json.loads(json.dumps(aliased_valid))
+    bad_first['summary_sentences'][0]['evidence_ids'] = ['E999999']
+
+    seen_inputs: list[str] = []
+
+    def transport(url, headers, payload, timeout):
+        seen_inputs.append(payload['input'])
+        body = bad_first if len(seen_inputs) == 1 else aliased_valid
+        envelope = {
+            'status': 'completed',
+            'error': None,
+            'incomplete_details': None,
+            'output': [{
+                'type': 'message',
+                'role': 'assistant',
+                'status': 'completed',
+                'content': [{'type': 'output_text', 'text': json.dumps(body)}],
+            }],
+        }
+        return 200, json.dumps(envelope).encode('utf-8')
+
+    client = AgentRouterClient(LLMConfig('offline-only'), http_post=transport)
+    artifact = ResumeGenerator(client, max_repair_attempts=1).generate(
+        updated_plan, updated_catalog, snapshot, manifest,
+    )
+
+    assert len(seen_inputs) == 2
+    for sent in seen_inputs:
+        assert 'Example.ai' not in sent
+        assert 'Fundamentals' not in sent
+        assert 'verify@example.invalid' not in sent
+        assert 'credential_title_omitted' not in sent
+    assert artifact.validation.traceability_verified is True
+    assert any(
+        f.severity == 'warning' and f.code == 'credential_title_omitted'
+        for f in artifact.validation.findings
+    )
+
+
+def test_d02_fails_closed_with_zero_provider_calls_when_no_safe_evidence_remains(pipeline):
+    '''D02-R03 / D02-AC3: All-unsafe plan fails before any provider call.'''
+    paths, *_ = pipeline
+    plan, catalog, snapshot, manifest = _loaded(paths['plan'], paths['candidate'])
+    cert_section = next(s for s in plan.ordered_sections if s.section_id == 'certifications')
+    cert_id = cert_section.selected_evidence_ids[0]
+    unsafe_text = 'Example.ai Fundamentals'
+    updated_records = [
+        rec.model_copy(update={'original_content': unsafe_text, 'table_context': None})
+        if rec.evidence_id == cert_id else rec
+        for rec in catalog.evidence_records
+    ]
+    updated_catalog = catalog.model_copy(update={'evidence_records': updated_records})
+    cert_only_section = cert_section.model_copy(update={
+        'selected_evidence_ids': [cert_id],
+        'entries': [cert_section.entries[0].model_copy(update={
+            'identity_evidence_id': cert_id,
+            'selected_evidence_ids': [cert_id],
+        })],
+    })
+    updated_plan = plan.model_copy(update={
+        'selected_evidence_ids': [cert_id],
+        'ordered_sections': [cert_only_section],
+        'prioritized_skills': [],
+        'evidence_provenance': [
+            prov.model_copy(update={'content_sha256': content_sha256(unsafe_text)})
+            if prov.evidence_id == cert_id else prov
+            for prov in plan.evidence_provenance
+        ],
+    })
+    calls = []
+
+    def transport(url, headers, payload, timeout):
+        calls.append(payload)
+        return 200, b'{}'
+
+    client = AgentRouterClient(LLMConfig('offline-only'), http_post=transport)
+    with pytest.raises(ResumeGenerationError, match='no shareable selected evidence'):
+        ResumeGenerator(client).generate(updated_plan, updated_catalog, snapshot, manifest)
+    assert calls == []
+
+
+def test_d03_d04_d05_table_headers_metrics_and_metadata_projection(tmp_path):
+    '''D03-D05: Table headers are suppressed, data rows retain column labels, and internal metadata is filtered.'''
+    from resume_assistant.evidence import build_evidence_catalog
+    from resume_assistant.extractor import MasterResumeExtractor
+    from resume_assistant.job_models import (
+        CitedValue,
+        JOB_ANALYSIS_PROMPT_VERSION,
+        JobDescriptionAnalysis,
+        SkillItem,
+    )
+    from resume_assistant.matching import CandidateJobMatcher
+    from resume_assistant.section_plan import build_plan_budgets
+    from resume_assistant.section_planner import SectionPlanner
+
+    doc = Document()
+    doc.add_heading('1. Professional Identity', level=1)
+    doc.add_paragraph(NAME)
+    doc.add_paragraph(f'Email: {CONTACT_EMAIL}')
+    doc.add_paragraph('AI & Python Backend Engineer building RAG systems.')
+
+    doc.add_heading('2. Independent Software and AI Projects', level=1)
+    p_head = doc.add_paragraph()
+    p_head.add_run('2.1 Clinical Q&A System').bold = True
+    doc.add_paragraph('Built hybrid RAG pipeline in Python using BM25 and RRF.')
+    meta_table = doc.add_table(rows=4, cols=2)
+    for row_idx, (k, v) in enumerate([
+        ('Field', 'Value'),
+        ('Status', 'In Progress'),
+        ('Repository Visibility', 'Private — Internal Staging'),
+        ('Key Contribution', 'Implemented cross-encoder reranking over 130 clinical queries.'),
+    ]):
+        meta_table.rows[row_idx].cells[0].text = k
+        meta_table.rows[row_idx].cells[1].text = v
+
+    metrics_table = doc.add_table(rows=3, cols=5)
+    for row_idx, vals in enumerate([
+        ('Metric', 'Baseline', 'Primary Benchmark', 'Independent Holdout', 'Verification'),
+        ('Precision@1', '35%', '85%', '82%', 'Measured'),
+        ('Throughput', '10 req/s', '40 req/s', '38 req/s', 'Estimated'),
+    ]):
+        for col_idx, val in enumerate(vals):
+            metrics_table.rows[row_idx].cells[col_idx].text = val
+
+    doc.add_heading('3. Certifications and Professional Development', level=1)
+    cert_table = doc.add_table(rows=2, cols=3)
+    for row_idx, vals in enumerate([
+        ('Credential', 'Organization', 'Issued / ID'),
+        ('Python Systems Certificate', 'Example Academy', 'Mar 2026'),
+    ]):
+        for col_idx, val in enumerate(vals):
+            cert_table.rows[row_idx].cells[col_idx].text = val
+
+    doc.add_heading('4. Languages', level=1)
+    lang_table = doc.add_table(rows=3, cols=2)
+    for row_idx, (k, v) in enumerate([
+        ('Language', 'Proficiency'),
+        ('Arabic', 'Native'),
+        ('English', 'Intermediate B1+'),
+    ]):
+        lang_table.rows[row_idx].cells[0].text = k
+        lang_table.rows[row_idx].cells[1].text = v
+
+    master = tmp_path / 'synth_d03_d05.docx'
+    doc.save(master)
+    snapshot = MasterResumeExtractor(master).extract()
+    catalog = build_evidence_catalog(snapshot)
+    analysis = JobDescriptionAnalysis(
+        prompt_version=JOB_ANALYSIS_PROMPT_VERSION,
+        role_title=CitedValue(value='AI Engineer', quotation='AI Engineer'),
+        company_name=CitedValue(value='Acme', quotation='Acme'),
+        seniority_level=None, employment_type=None, work_arrangement=None,
+        responsibilities=[], preferred_skills=[], uncertain_skills=[],
+        education_requirements=[], experience_requirements=[],
+        languages=[], certifications=[], ambiguities=[],
+        missing_information=['seniority_level', 'employment_type', 'work_arrangement'],
+        required_skills=[
+            SkillItem(name='Python', quotation='Python', classification_context='Required: Python'),
+            SkillItem(name='RAG', quotation='RAG', classification_context='Required: RAG'),
+            SkillItem(name='BM25', quotation='BM25', classification_context='Required: BM25'),
+        ],
+    )
+    match = CandidateJobMatcher(catalog).assess(analysis)
+    plan = SectionPlanner(build_plan_budgets(include_languages=True)).plan(
+        analysis, match, catalog, snapshot,
+    )
+    hydrated = hydrate_plan_evidence(plan, catalog, snapshot)
+    bundle = json.loads(hydrated.llm_input_text)
+
+    sections_by_id = {sec['section_id']: sec for sec in bundle['ordered_sections']}
+    # D03: Language header row omitted; data rows preserve Language + Proficiency binding.
+    lang_entries = sections_by_id['languages']['entries']
+    assert len(lang_entries) == 2
+    lang_texts = [ev['original_content'] for ent in lang_entries for ev in ent['evidence']]
+    assert lang_texts == [
+        'Language: Arabic | Proficiency: Native',
+        'Language: English | Proficiency: Intermediate B1+',
+    ]
+
+    # D03/D04/D05: Project entry omits table headers & internal repo visibility,
+    # retains Status qualifier, and preserves column labels on measured vs estimated metrics.
+    proj_evs = [
+        ev['original_content']
+        for ent in sections_by_id['projects']['entries']
+        for ev in ent['evidence']
+    ]
+    assert 'Field\nValue' not in proj_evs
+    assert not any('Repository Visibility' in text for text in proj_evs)
+    assert 'Status: In Progress' in proj_evs
+    assert 'Key Contribution: Implemented cross-encoder reranking over 130 clinical queries.' in proj_evs
+    assert (
+        'Metric: Precision@1 | Baseline: 35% | Primary Benchmark: 85% | '
+        'Independent Holdout: 82% | Verification: Measured'
+    ) in proj_evs
+    assert (
+        'Metric: Throughput | Baseline: 10 req/s | Primary Benchmark: 40 req/s | '
+        'Independent Holdout: 38 req/s | Verification: Estimated'
+    ) in proj_evs
+    cert_evs = [
+        ev['original_content']
+        for ent in sections_by_id['certifications']['entries']
+        for ev in ent['evidence']
+    ]
+    assert cert_evs == [
+        'Credential: Python Systems Certificate | Organization: Example Academy | Issued / ID: Mar 2026'
+    ]
+
+
+def test_d03_d05_validation_warns_on_table_headers_and_raw_metadata_bullets(pipeline):
+    '''D03/D05: Validator warns on standalone table headers and raw metadata bullets.'''
+    paths, *_ = pipeline
+    plan, catalog, _snapshot, _manifest = _loaded(paths['plan'], paths['candidate'])
+    data = _valid_payload(plan, catalog)
+    proj_section = next(s for s in data['sections'] if s['section_id'] == 'projects')
+    ev_id = proj_section['entries'][0]['bullets'][0]['evidence_ids'][0]
+    proj_section['entries'][0]['bullets'].extend([
+        {'text': 'Field: Value', 'evidence_ids': [ev_id]},
+        {'text': 'Status: In Progress', 'evidence_ids': [ev_id]},
+    ])
+    report = validate_tailored_resume(
+        TailoredResumePayload.model_validate(data),
+        plan,
+        catalog,
+        raise_on_error=False,
+    )
+    assert report.traceability_verified is True
+    codes = {(f.severity, f.code) for f in report.findings}
+    assert ('warning', 'table_header_content') in codes
+    assert ('warning', 'metadata_only_bullet') in codes
+
+
+def test_d08_role_specific_projection_annotates_matched_skills_across_four_roles(tmp_path):
+    '''D08: Provider projection exposes distinct role-matched skills per entry while preserving planner policy 2.1.1.'''
+    from resume_assistant.evidence import build_evidence_catalog
+    from resume_assistant.extractor import MasterResumeExtractor
+    from resume_assistant.job_models import (
+        CitedValue,
+        JOB_ANALYSIS_PROMPT_VERSION,
+        JobDescriptionAnalysis,
+        SkillItem,
+    )
+    from resume_assistant.matching import CandidateJobMatcher
+    from resume_assistant.section_plan import (
+        COMPACT_PLANNER_VERSION,
+        PLANNER_VERSION,
+        build_plan_budgets,
+    )
+    from resume_assistant.section_planner import SectionPlanner
+
+    doc = Document()
+    doc.add_heading('1. Professional Identity', level=1)
+    doc.add_paragraph(NAME)
+    doc.add_paragraph(f'Email: {CONTACT_EMAIL}')
+    doc.add_paragraph('Software and AI Engineer building Python APIs, RAG systems, and workflow automation.')
+    doc.add_heading('2. Technical Profile', level=1)
+    doc.add_paragraph('Python, FastAPI, Flask, SQLAlchemy, Redis, RAG, BM25, LangGraph, MCP, Workflow Automation, API Integration')
+    doc.add_heading('3. Independent Software and AI Projects', level=1)
+    for title, desc in [
+        ('3.1 Clinical RAG System', 'Built RAG retrieval with BM25, LangGraph, FastAPI, and Python.'),
+        ('3.2 Assessment Backend API', 'Engineered Flask, SQLAlchemy, Redis, and Python backend services.'),
+        ('3.3 AI Automation Agent', 'Built Workflow Automation and API Integration pipelines with LangGraph, MCP, and Python.'),
+    ]:
+        p = doc.add_paragraph()
+        p.add_run(title).bold = True
+        doc.add_paragraph(desc)
+
+    master = tmp_path / 'synth_d08.docx'
+    doc.save(master)
+    snapshot = MasterResumeExtractor(master).extract()
+    catalog = build_evidence_catalog(snapshot)
+
+    role_specs = [
+        ('AI Engineer — RAG and AI Agents', ['Python', 'RAG', 'BM25', 'LangGraph', 'MCP']),
+        ('Python Backend Engineer', ['Python', 'Flask', 'FastAPI', 'SQLAlchemy', 'Redis']),
+        ('Software and AI Engineer', ['Python', 'FastAPI', 'RAG', 'Redis']),
+        ('Digital Transformation and AI Automation', ['Python', 'Workflow Automation', 'API Integration', 'LangGraph', 'MCP']),
+    ]
+    per_role_entry_matches = {}
+    for role_title, skills in role_specs:
+        analysis = JobDescriptionAnalysis(
+            prompt_version=JOB_ANALYSIS_PROMPT_VERSION,
+            role_title=CitedValue(value=role_title, quotation=role_title),
+            company_name=CitedValue(value='SynthCo', quotation='SynthCo'),
+            seniority_level=None, employment_type=None, work_arrangement=None,
+            responsibilities=[], preferred_skills=[], uncertain_skills=[],
+            education_requirements=[], experience_requirements=[],
+            languages=[], certifications=[], ambiguities=[],
+            missing_information=['seniority_level', 'employment_type', 'work_arrangement'],
+            required_skills=[
+                SkillItem(name=s, quotation=s, classification_context=f'Required: {s}')
+                for s in skills
+            ],
+        )
+        match = CandidateJobMatcher(catalog).assess(analysis)
+        plan = SectionPlanner(
+            build_plan_budgets(preset='compact-1page', max_projects=3)
+        ).plan(analysis, match, catalog, snapshot)
+        assert plan.planning_metadata.planner_version == PLANNER_VERSION
+        compact_plan = SectionPlanner(
+            build_plan_budgets(preset='compact-1page', max_projects=2)
+        ).plan(analysis, match, catalog, snapshot, compact=True)
+        assert compact_plan.planning_metadata.planner_version == COMPACT_PLANNER_VERSION
+        hydrated = hydrate_plan_evidence(plan, catalog, snapshot)
+        bundle = json.loads(hydrated.llm_input_text)
+        proj_sec = next(s for s in bundle['ordered_sections'] if s['section_id'] == 'projects')
+        per_role_entry_matches[role_title] = {
+            e['evidence'][0]['original_content']: set(e.get('matched_skills', ()))
+            for e in proj_sec['entries']
+        }
+
+    # Verify each role surfaces distinct role-relevant skill bindings on the owning projects.
+    assert {'RAG', 'BM25', 'LangGraph'} <= per_role_entry_matches['AI Engineer — RAG and AI Agents']['3.1 Clinical RAG System']
+    assert {'Flask', 'SQLAlchemy', 'Redis'} <= per_role_entry_matches['Python Backend Engineer']['3.2 Assessment Backend API']
+    assert {'Workflow Automation', 'API Integration', 'MCP'} <= per_role_entry_matches['Digital Transformation and AI Automation']['3.3 AI Automation Agent']
+    assert 'Workflow Automation' not in per_role_entry_matches['Python Backend Engineer']['3.2 Assessment Backend API']
+
+
+def test_review_regressions_headerless_tables_merged_banners_and_verify_labels():
+    '''Independent review fixes: no false-positive table headers, merged banners, or Verify: title leaks.'''
+    from resume_assistant.models import EvidenceRecord, SourceLocation, TableEvidenceContext
+    from resume_assistant.resume_generator import (
+        _credential_title_mutated_by_scrub,
+        _detect_table_headers,
+        _looks_like_table_header_text,
+    )
+
+    def _rec(eid, cells, row_index, table_index=1, ev_type=EvidenceType.LANGUAGE):
+        return EvidenceRecord(
+            evidence_id=eid,
+            evidence_type=ev_type,
+            original_content='\n'.join(cells),
+            section_reference='languages' if ev_type == EvidenceType.LANGUAGE else 'projects',
+            source_location=SourceLocation(table_index=table_index, row_index=row_index),
+            table_context=TableEvidenceContext(
+                table_index=table_index, row_index=row_index,
+                column_count=len(cells), cell_texts=list(cells),
+            ),
+        )
+
+    # Headerless 2-row data tables must NOT have row 0 misclassified as a header.
+    headerless = {
+        'r0': _rec('r0', ['Arabic Language', 'Native Level'], 0, table_index=10),
+        'r1': _rec('r1', ['English Language', 'Fluent Level'], 1, table_index=10),
+        'p0': _rec('p0', ['Capstone Project', 'Open Source'], 0, table_index=11, ev_type=EvidenceType.PROJECT),
+        'p1': _rec('p1', ['Search Engine', 'Public Repo'], 1, table_index=11, ev_type=EvidenceType.PROJECT),
+        # Horizontally merged identical-cell banner row must NOT be treated as a multi-column header.
+        'm0': _rec('m0', ['Metric', 'Metric'], 0, table_index=12, ev_type=EvidenceType.PROJECT),
+        'm1': _rec('m1', ['Precision@1', '85%'], 1, table_index=12, ev_type=EvidenceType.PROJECT),
+    }
+    detected, header_ids = _detect_table_headers(headerless)
+    assert not detected and not header_ids
+
+    # Normal delimited titles must NOT trigger table_header_content.
+    assert _looks_like_table_header_text('AI Engineering Program — Open Source') is False
+    assert _looks_like_table_header_text('Deep Learning Course / Online Platform') is False
+    assert _looks_like_table_header_text('Field: Value') is True
+
+    # D02: Verify:/Link: labels wrapping domain-shaped titles or dangling Verify: labels must be withheld.
+    for text in (
+        'Verify: Example.ai Fundamentals',
+        'Link: DeepLearning.AI Specialization',
+        'Python Certificate | Verify: https://coursera.example.invalid/verify/123',
+    ):
+        rec = EvidenceRecord(
+            evidence_id='d02-label-check',
+            evidence_type=EvidenceType.CERTIFICATION,
+            original_content=text,
+            section_reference='certifications-and-professional-development',
+        )
+        assert _credential_title_mutated_by_scrub(rec) is True

@@ -23,6 +23,7 @@ from resume_assistant.generation_models import (
     RESUME_GENERATION_SCHEMA_VERSION,
 )
 from resume_assistant.llm_client import AgentRouterClient
+from resume_assistant.matching import _phrase_occurs
 from resume_assistant.models import (
     CandidateEvidenceCatalog,
     DocumentSnapshot,
@@ -135,6 +136,8 @@ class HydratedGenerationInput:
     llm_input_text: str
     evidence_alias_by_id: dict[str, str]
     entry_alias_by_id: dict[str, str]
+    projection_warnings: tuple[ClaimValidationFinding, ...] = ()
+    omitted_evidence_ids: frozenset[str] = frozenset()
 
 
 def _unique_json_object(pairs):
@@ -746,13 +749,296 @@ def sanitize_user_instructions(user_instructions: Optional[str]) -> Optional[str
     return trimmed
 
 
-def _build_llm_input(
+_CREDENTIAL_SECTION_IDS = frozenset({'certifications', 'education'})
+_CREDENTIAL_SECTION_KEYWORDS = (
+    'certif', 'course', 'training', 'credential', 'education',
+)
+_EXPLICIT_URL_PREFIXES = ('http://', 'https://', 'www.', 'mailto:')
+
+
+def _is_credential_record(
+    record: EvidenceRecord,
+    credential_plan_ids: set[str],
+) -> bool:
+    if record.evidence_id in credential_plan_ids:
+        return True
+    if record.evidence_type in (EvidenceType.CERTIFICATION, EvidenceType.EDUCATION):
+        return True
+    ref = (record.section_reference or '').casefold()
+    return any(keyword in ref for keyword in _CREDENTIAL_SECTION_KEYWORDS)
+
+
+def _is_bare_domain_url(span_text: str) -> bool:
+    stripped = (span_text or '').strip()
+    if not stripped:
+        return False
+    lowered = stripped.casefold()
+    if lowered.startswith(_EXPLICIT_URL_PREFIXES):
+        return False
+    return '/' not in stripped
+
+
+def _segment_mutates_credential_title(segment: str) -> bool:
+    '''Return True if privacy scrubbing would alter a domain-shaped or ambiguous title.'''
+    raw = ' '.join((segment or '').split()).strip(' |,;•·–—-')
+    if not raw:
+        return False
+    spans = _pii_spans(raw)
+    if not spans:
+        return False
+    # Any bare domain-shaped component (e.g. "Example.ai", "watsonx.ai", "DeepLearning.AI")
+    # inside a credential segment cannot be safely scrubbed without altering or erasing
+    # the title/issuer (even if preceded by a label like "Verify:" or "Link:").
+    for start, end, kind in spans:
+        if kind == 'url' and _is_bare_domain_url(raw[start:end]):
+            return True
+    # For explicit URLs, emails, or phones: only allow scrubbing through when _scrub_pii
+    # itself completely removes the entire separated contact/URL segment (zero residual
+    # label or mutated prose). Any leftover text means ambiguous boundary -> withhold whole.
+    scrubbed = _scrub_pii(raw).strip()
+    return bool(scrubbed)
+
+
+def _credential_title_mutated_by_scrub(record: EvidenceRecord) -> bool:
+    '''Detect when privacy scrubbing would shorten or alter a credential/course title.'''
+    if record.table_context is not None and record.table_context.cell_texts:
+        units = list(record.table_context.cell_texts)
+    else:
+        units = [record.original_content]
+    for unit in units:
+        for raw_line in (unit or '').splitlines():
+            line = raw_line.strip()
+            if not line or not _pii_spans(line):
+                continue
+            # Split only on explicit field delimiters (never bare spaces) so
+            # separated contact/verify fields can be distinguished from title text.
+            segments = [
+                seg.strip()
+                for seg in re.split(r'[|•·;]+|\s+[–—]\s+', line)
+                if seg.strip()
+            ]
+            if not segments:
+                segments = [line]
+            for segment in segments:
+                if _segment_mutates_credential_title(segment):
+                    return True
+    return False
+
+
+_TABLE_HEADER_LABELS = frozenset({
+    'field', 'attribute', 'key', 'property', 'parameter', 'item', 'label',
+    'value', 'details', 'detail', 'description', 'notes', 'note', 'comment',
+    'comments', 'summary', 'overview', 'context', 'evidence', 'achievement',
+    'achievements', 'problem', 'approach', 'decision', 'decisions',
+    'quantifiable evidence', 'engineering problem', 'technical approach',
+    'language', 'languages', 'proficiency', 'proficiency level', 'level',
+    'fluency', 'cefr', 'reading', 'writing', 'speaking', 'listening',
+    'metric', 'metrics', 'metric name', 'measure', 'evaluation measure', 'kpi',
+    'baseline', 'baseline value', 'final', 'final value', 'result', 'results',
+    'measured value', 'target', 'score', 'unit', 'units', 'improvement',
+    'delta', 'evaluation', 'evaluation scope', 'eval set', 'evaluation set',
+    'scope', 'dataset', 'benchmark', 'primary benchmark', 'holdout',
+    'independent holdout', 'status', 'verification', 'verification status',
+    'measured', 'source', 'project', 'project name', 'initiative', 'system',
+    'course', 'course name', 'certification', 'certification name',
+    'credential', 'certificate', 'title', 'name', 'program', 'issuer',
+    'provider', 'platform', 'institution', 'organization', 'date', 'dates',
+    'year', 'timeline', 'duration', 'period', 'issued', 'id', 'role',
+    'category', 'domain', 'skill', 'skills', 'skill category', 'technology',
+    'technologies', 'tools', 'stack', 'tech stack', 'competency', 'area',
+    'outcome', 'impact', 'visibility', 'repository', 'repo', 'link', 'url',
+})
+_GENERIC_KV_KEY_HEADERS = frozenset({
+    'field', 'attribute', 'key', 'property', 'parameter', 'item', 'label',
+})
+_GENERIC_KV_VALUE_HEADERS = frozenset({
+    'value', 'details', 'detail', 'description', 'content', 'info', 'information',
+})
+_INTERNAL_METADATA_KEYS = frozenset({
+    'repository visibility', 'repo visibility', 'git visibility', 'code visibility',
+    'visibility', 'internal status', 'internal note', 'internal notes',
+    'audit status', 'verification note', 'verification notes',
+    'source file', 'source document', 'document status',
+    'record id', 'tracking id', 'last updated', 'privacy note',
+    'privacy status', 'completeness status', 'extraction status',
+})
+_RAW_METADATA_BULLET_KEYS = _INTERNAL_METADATA_KEYS | frozenset({
+    'field', 'status', 'project status', 'role', 'dates', 'date', 'timeline',
+    'duration', 'period', 'location', 'organization', 'employer', 'issuer',
+    'platform', 'category', 'project type', 'repository', 'repo', 'tech stack',
+    'stack', 'team size', 'language', 'proficiency',
+})
+
+
+def _norm_table_label(text: str) -> str:
+    return ' '.join(
+        re.sub(r'[^a-z0-9/+\s-]+', ' ', (text or '').casefold()).split()
+    )
+
+
+def _is_header_cell_label(cell: str) -> bool:
+    cleaned = ' '.join((cell or '').split()).strip()
+    if not cleaned or '\n' in (cell or '').strip():
+        return False
+    if len(cleaned) > 40 or len(cleaned.split()) > 5:
+        return False
+    if cleaned.endswith('.') or ':' in cleaned:
+        return False
+    if re.search(r'[\d%$€£]', cleaned) or _pii_spans(cleaned):
+        return False
+    norm = _norm_table_label(cleaned)
+    if norm in _TABLE_HEADER_LABELS:
+        return True
+    # Support compound slash/ampersand column headers (e.g. "Issued / ID", "Date / Status")
+    # strictly over curated structural header labels (no broad content-noun wildcard).
+    if '/' in cleaned or '&' in cleaned:
+        parts = [_norm_table_label(p) for p in re.split(r'[/&]', cleaned) if p.strip()]
+        if len(parts) >= 2 and all(p in _TABLE_HEADER_LABELS for p in parts):
+            return True
+    return False
+
+
+def _detect_table_headers(
+    records: Mapping[str, EvidenceRecord],
+) -> tuple[dict[tuple[int, tuple[int, ...]], list[str]], set[str]]:
+    '''Detect structural row-0 table headers with sibling data rows.
+
+    Returns (headers_by_table_key, header_record_ids). Extraction records stay
+    intact; only provider projection uses headers to annotate data rows and
+    suppress standalone header-only entries.
+    '''
+    tables: dict[tuple[int, tuple[int, ...]], list[EvidenceRecord]] = {}
+    for record in records.values():
+        tc = record.table_context
+        if tc is None or tc.row_index is None or not tc.cell_texts:
+            continue
+        key = (tc.table_index, tuple(tc.nested_table_path or ()))
+        tables.setdefault(key, []).append(record)
+
+    headers_by_table: dict[tuple[int, tuple[int, ...]], list[str]] = {}
+    header_record_ids: set[str] = set()
+    for table_key, rows in tables.items():
+        row0_candidates = [r for r in rows if r.table_context.row_index == 0]
+        data_rows = [r for r in rows if r.table_context.row_index > 0]
+        if len(row0_candidates) != 1 or not data_rows:
+            continue
+        row0 = row0_candidates[0]
+        cells = [' '.join((c or '').split()).strip() for c in row0.table_context.cell_texts]
+        non_empty = [c for c in cells if c]
+        if len(non_empty) < 2 or len({c.casefold() for c in non_empty}) < 2:
+            continue
+        # Reject vertically merged row-0 cells whose content duplicates row-1.
+        if any(
+            row.table_context.cell_texts
+            and row.table_context.cell_texts[0].strip() == row0.table_context.cell_texts[0].strip()
+            for row in data_rows
+            if row.table_context.row_index == 1
+        ):
+            continue
+        if all(_is_header_cell_label(c) for c in non_empty):
+            headers_by_table[table_key] = cells
+            header_record_ids.add(row0.evidence_id)
+    return headers_by_table, header_record_ids
+
+
+def _is_internal_metadata_record(record: EvidenceRecord) -> bool:
+    '''Return True for strictly internal tracking/visibility metadata rows.'''
+    if record.evidence_type in (
+        EvidenceType.IDENTITY, EvidenceType.CONTACT,
+        EvidenceType.PROFESSIONAL_SUMMARY, EvidenceType.TECHNICAL_SKILL,
+        EvidenceType.LANGUAGE,
+    ):
+        return False
+    tc = record.table_context
+    if tc is not None and tc.cell_texts:
+        non_empty = [' '.join((c or '').split()).strip() for c in tc.cell_texts if (c or '').strip()]
+        if len(non_empty) == 2 and _norm_table_label(non_empty[0]) in _INTERNAL_METADATA_KEYS:
+            return True
+    lines = [ln.strip() for ln in (record.original_content or '').splitlines() if ln.strip()]
+    if len(lines) == 1 and ':' in lines[0]:
+        key_part = lines[0].partition(':')[0]
+        if _norm_table_label(key_part) in _INTERNAL_METADATA_KEYS:
+            return True
+    return False
+
+
+def _format_table_data_row(
+    record: EvidenceRecord,
+    headers: list[str],
+    provider_text_fn: Callable[[str], str],
+) -> str:
+    '''Project a table data row with its column headers preserved for context.'''
+    tc = record.table_context
+    if tc is None or not tc.cell_texts:
+        return provider_text_fn(record.original_content)
+    # Name-bearing rows still withhold as a whole unit.
+    if not provider_text_fn(record.original_content).strip():
+        return ''
+    cells = list(tc.cell_texts)
+    norm_headers = [_norm_table_label(h) for h in headers]
+    if (
+        len(headers) == 2
+        and len(cells) == 2
+        and norm_headers[0] in _GENERIC_KV_KEY_HEADERS
+        and norm_headers[1] in _GENERIC_KV_VALUE_HEADERS
+    ):
+        key_text = provider_text_fn(cells[0]).strip()
+        val_text = provider_text_fn(cells[1]).strip()
+        if key_text and val_text:
+            return f'{key_text}: {val_text}'
+        return key_text or val_text
+    parts: list[str] = []
+    for index, raw_cell in enumerate(cells):
+        cell_text = provider_text_fn(raw_cell).strip()
+        if not cell_text:
+            continue
+        header_label = headers[index] if index < len(headers) else ''
+        if header_label:
+            parts.append(f'{header_label}: {cell_text}')
+        else:
+            parts.append(cell_text)
+    return ' | '.join(parts)
+
+
+def _looks_like_table_header_text(text: str) -> bool:
+    parts = [
+        p.strip()
+        for p in re.split(r'[|•·\n]+|\s+[–—]\s+|\s*[:/]\s*', (text or '').strip())
+        if p.strip()
+    ]
+    if len(parts) < 2:
+        return False
+    return all(_is_header_cell_label(p) for p in parts)
+
+
+def _looks_like_metadata_only_bullet(text: str) -> bool:
+    cleaned = ' '.join((text or '').split()).strip()
+    if not cleaned or len(cleaned) > 90:
+        return False
+    if ':' not in cleaned:
+        return False
+    key_part, _, value_part = cleaned.partition(':')
+    if _norm_table_label(key_part) not in _RAW_METADATA_BULLET_KEYS:
+        return False
+    # If the value is a short label/status (<= 6 words, no verb-like long sentence),
+    # treat it as raw metadata masquerading as an achievement bullet.
+    val_words = value_part.strip().split()
+    return 0 < len(val_words) <= 6
+
+
+def _project_llm_input(
     plan: ResumeSectionPlan,
     records: Mapping[str, EvidenceRecord],
     *,
     user_instructions: Optional[str] = None,
     local_name: str = '',
-) -> tuple[str, dict[str, str], dict[str, str]]:
+) -> tuple[
+    str,
+    dict[str, str],
+    dict[str, str],
+    tuple[ClaimValidationFinding, ...],
+    frozenset[str],
+]:
     # A name paragraph under Professional Identity can be classified as
     # PROFESSIONAL_SUMMARY. Withhold name-bearing evidence before assigning
     # aliases, rather than rewriting source claims and their citations.
@@ -777,20 +1063,140 @@ def _build_llm_input(
                 'Selected evidence cannot include identity or contact records.'
             )
 
+    credential_plan_ids: set[str] = set()
+    section_for_record: dict[str, str] = {}
+    for section in plan.ordered_sections:
+        for identifier in section.selected_evidence_ids:
+            section_for_record.setdefault(identifier, section.section_id)
+            if section.section_id in _CREDENTIAL_SECTION_IDS:
+                credential_plan_ids.add(identifier)
+        for entry in section.entries:
+            for identifier in entry.selected_evidence_ids:
+                section_for_record.setdefault(identifier, section.section_id)
+                if section.section_id in _CREDENTIAL_SECTION_IDS:
+                    credential_plan_ids.add(identifier)
+
+    # D02: Detect credential/course records whose title would be shortened or altered
+    # by privacy scrubbing, and withhold them as complete units with local warnings.
+    omitted_title_ids: set[str] = set()
+    for identifier in plan.selected_evidence_ids:
+        record = records[identifier]
+        if not _is_credential_record(record, credential_plan_ids):
+            continue
+        if name_pattern and name_pattern.search(record.original_content):
+            continue
+        if _credential_title_mutated_by_scrub(record):
+            omitted_title_ids.add(identifier)
+
+    # If an entry's identity record is withheld for credential-title integrity,
+    # withhold the whole entry unit so child details/status cannot detach into
+    # orphan or reassigned claims. Unrelated sibling records remain untouched.
+    omitted_all_ids: set[str] = set(omitted_title_ids)
+    for section in plan.ordered_sections:
+        for entry in section.entries:
+            if entry.identity_evidence_id in omitted_title_ids:
+                omitted_all_ids.update(entry.selected_evidence_ids)
+
+    warnings_by_section: dict[str, list[str]] = {}
+    for identifier in plan.selected_evidence_ids:
+        if identifier in omitted_title_ids:
+            sec_id = section_for_record.get(identifier, '')
+            warnings_by_section.setdefault(sec_id, []).append(identifier)
+
+    projection_warnings: list[ClaimValidationFinding] = []
+    for sec_id, omitted_ids in warnings_by_section.items():
+        count = len(omitted_ids)
+        noun = 'record' if count == 1 else 'records'
+        projection_warnings.append(
+            ClaimValidationFinding(
+                severity='warning',
+                code='credential_title_omitted',
+                location=f'sections.{sec_id}' if sec_id else 'projection',
+                message=(
+                    f'Withheld {count} credential or course {noun} from provider '
+                    'input because privacy projection would alter a domain-shaped '
+                    'or ambiguous title; review source credentials locally.'
+                ),
+                evidence_ids=list(dict.fromkeys(omitted_ids)),
+            )
+        )
+
+    # D03/D04: Identify structural table header rows so they are never projected
+    # as standalone entries/bullets, and annotate sibling data rows with column labels.
+    table_headers_by_key, table_header_ids = _detect_table_headers(records)
+    # Protect any entry whose identity is the header row AND has child records.
+    protected_header_ids: set[str] = set()
+    for section in plan.ordered_sections:
+        for entry in section.entries:
+            if (
+                entry.identity_evidence_id in table_header_ids
+                and len(entry.selected_evidence_ids) > 1
+            ):
+                protected_header_ids.add(entry.identity_evidence_id)
+    omitted_header_ids = table_header_ids - protected_header_ids
+
+    # D05: Identify purely internal tracking/visibility metadata rows, keeping
+    # an entry non-empty if it contains no other evidence.
+    omitted_internal_meta_ids: set[str] = set()
+    for section in plan.ordered_sections:
+        for entry in section.entries:
+            candidates = [
+                identifier for identifier in entry.selected_evidence_ids
+                if identifier in records
+                and identifier not in omitted_all_ids
+                and identifier not in omitted_header_ids
+                and _is_internal_metadata_record(records[identifier])
+            ]
+            remaining = [
+                identifier for identifier in entry.selected_evidence_ids
+                if identifier not in omitted_all_ids
+                and identifier not in omitted_header_ids
+                and identifier not in candidates
+            ]
+            if candidates and remaining:
+                omitted_internal_meta_ids.update(candidates)
+
     all_technical_skill_ids = [
         record.evidence_id
         for record in records.values()
         if _is_technical_skill_catalog_record(record)
+        and record.evidence_id not in omitted_all_ids
+        and record.evidence_id not in omitted_header_ids
+        and record.evidence_id not in omitted_internal_meta_ids
     ]
 
     safe_content: dict[str, str] = {}
 
     def content(identifier: str) -> str:
         if identifier not in safe_content:
-            record = records[identifier]
-            safe_content[identifier] = (
-                '' if _record_is_pii_only(record) else provider_text(record.original_content)
-            )
+            if (
+                identifier in omitted_all_ids
+                or identifier in omitted_header_ids
+                or identifier in omitted_internal_meta_ids
+            ):
+                safe_content[identifier] = ''
+            else:
+                record = records[identifier]
+                if _record_is_pii_only(record):
+                    safe_content[identifier] = ''
+                elif (
+                    record.table_context is not None
+                    and record.table_context.row_index is not None
+                    and record.table_context.row_index > 0
+                ):
+                    t_key = (
+                        record.table_context.table_index,
+                        tuple(record.table_context.nested_table_path or ()),
+                    )
+                    headers = table_headers_by_key.get(t_key)
+                    if headers:
+                        safe_content[identifier] = _format_table_data_row(
+                            record, headers, provider_text
+                        )
+                    else:
+                        safe_content[identifier] = provider_text(record.original_content)
+                else:
+                    safe_content[identifier] = provider_text(record.original_content)
         return safe_content[identifier]
 
     seen_skill_texts: set[str] = {
@@ -865,6 +1271,15 @@ def _build_llm_input(
             for identifier in safe_ids(identifiers, pool=pool)
         ]
 
+    tier_order = {'required': 0, 'preferred': 1, 'other': 2}
+    skills_by_tier = sorted(
+        (
+            skill for skill in plan.prioritized_skills
+            if safe_ids(skill.matched_evidence_ids)
+        ),
+        key=lambda item: tier_order.get(item.priority_tier, 3),
+    )
+
     ordered_sections = []
     for section in plan.ordered_sections:
         section_ids = safe_ids(section.selected_evidence_ids)
@@ -873,14 +1288,25 @@ def _build_llm_input(
             entry_ids = safe_ids(entry.selected_evidence_ids)
             if not entry_ids:
                 continue
+            entry_id_set = set(entry_ids)
+            entry_texts = [content(eid) for eid in entry_ids]
+            entry_matched_skills = list(dict.fromkeys(
+                skill.skill_text
+                for skill in skills_by_tier
+                if any(mid in entry_id_set for mid in skill.matched_evidence_ids)
+                or any(_phrase_occurs(skill.skill_text, text) for text in entry_texts)
+            ))
             identity = entry.identity_evidence_id
-            entries.append({
+            entry_payload: dict[str, object] = {
                 'entry_id': entry_alias(entry.entry_id),
                 'identity_evidence_id': alias(identity) if identity in entry_ids else None,
                 'selected_evidence_ids': [alias(identifier) for identifier in entry_ids],
                 'allowed_evidence_ids': [alias(identifier) for identifier in entry_ids],
                 'evidence': evidence(entry_ids),
-            })
+            }
+            if entry_matched_skills:
+                entry_payload['matched_skills'] = entry_matched_skills
+            entries.append(entry_payload)
         if not section_ids and not entries:
             continue
         entry_members = {
@@ -991,6 +1417,13 @@ def _build_llm_input(
         technical_skill_ids, pool=available_ids
     )
 
+    if not ordered_sections or not any(
+        alias.startswith('E') for alias in evidence_alias_by_id.values()
+    ):
+        raise ResumeGenerationError(
+            'The plan contains no shareable selected evidence after privacy projection.'
+        )
+
     cleaned_instructions = sanitize_user_instructions(user_instructions)
     if cleaned_instructions and name_pattern and name_pattern.search(cleaned_instructions):
         raise UserInstructionsError('Remove the candidate name from the optional instructions.')
@@ -1007,7 +1440,23 @@ def _build_llm_input(
         json.dumps(payload, ensure_ascii=False, sort_keys=True, separators=(',', ':')),
         evidence_alias_by_id,
         entry_alias_by_id,
+        tuple(projection_warnings),
+        frozenset(omitted_all_ids),
     )
+
+
+def _build_llm_input(
+    plan: ResumeSectionPlan,
+    records: Mapping[str, EvidenceRecord],
+    *,
+    user_instructions: Optional[str] = None,
+    local_name: str = '',
+) -> tuple[str, dict[str, str], dict[str, str]]:
+    '''Backward-compatible 3-tuple projection wrapper.'''
+    llm_input_text, evidence_aliases, entry_aliases, _, _ = _project_llm_input(
+        plan, records, user_instructions=user_instructions, local_name=local_name,
+    )
+    return llm_input_text, evidence_aliases, entry_aliases
 
 
 def hydrate_plan_evidence(
@@ -1022,7 +1471,13 @@ def hydrate_plan_evidence(
     _verify_sources(plan, catalog, manifest)
     records = _verify_provenance(plan, catalog)
     header = build_deterministic_header(catalog, snapshot)
-    llm_input_text, evidence_aliases, entry_aliases = _build_llm_input(
+    (
+        llm_input_text,
+        evidence_aliases,
+        entry_aliases,
+        projection_warnings,
+        omitted_evidence_ids,
+    ) = _project_llm_input(
         plan, records, user_instructions=user_instructions, local_name=header.full_name,
     )
     return HydratedGenerationInput(
@@ -1031,6 +1486,8 @@ def hydrate_plan_evidence(
         llm_input_text=llm_input_text,
         evidence_alias_by_id=evidence_aliases,
         entry_alias_by_id=entry_aliases,
+        projection_warnings=projection_warnings,
+        omitted_evidence_ids=omitted_evidence_ids,
     )
 
 
@@ -1434,6 +1891,30 @@ def validate_tailored_resume(
                     add,
                 )
                 _check_contact_pii(bullet.text, bullet_location, add)
+                if _looks_like_table_header_text(bullet.text):
+                    add(
+                        'warning',
+                        'table_header_content',
+                        bullet_location,
+                        'Bullet appears to contain a standalone table header without corresponding values.',
+                        bullet.evidence_ids,
+                    )
+                elif section.section_id in ('projects', 'professional-experience') and _looks_like_metadata_only_bullet(bullet.text):
+                    add(
+                        'warning',
+                        'metadata_only_bullet',
+                        bullet_location,
+                        'Bullet presents raw metadata rather than a substantive contribution or outcome.',
+                        bullet.evidence_ids,
+                    )
+            if _looks_like_table_header_text(entry.title):
+                add(
+                    'warning',
+                    'table_header_content',
+                    f'{entry_location}.title',
+                    'Entry title appears to be a standalone table header without corresponding values.',
+                    planned_entry.selected_evidence_ids[:1],
+                )
             entry_content = [
                 records[identifier].original_content
                 for identifier in planned_entry.selected_evidence_ids
@@ -1698,6 +2179,14 @@ def _normalize_language_sections(payload: TailoredResumePayload) -> TailoredResu
     for section in data['sections']:
         if section['section_id'] != 'languages':
             continue
+        non_header_entries = [
+            entry for entry in section['entries']
+            if not _looks_like_table_header_text(entry['title'])
+            or entry['bullets']
+        ]
+        if non_header_entries and len(non_header_entries) < len(section['entries']):
+            section['entries'] = non_header_entries
+            changed = True
         for entry in section['entries']:
             bullets = [
                 bullet['text'].strip()
@@ -1830,6 +2319,11 @@ class ResumeGenerator:
                     error.repair_details
                     or [{'code': 'validation_error', 'location': 'payload'}],
                 )
+        if hydrated.projection_warnings:
+            report = GroundingValidationReport(
+                traceability_verified=report.traceability_verified,
+                findings=[*report.findings, *hydrated.projection_warnings],
+            )
         return TailoredResumeArtifact(
             schema_version=RESUME_GENERATION_SCHEMA_VERSION,
             prompt_version=RESUME_GENERATION_PROMPT_VERSION,

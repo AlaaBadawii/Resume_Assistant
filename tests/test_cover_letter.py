@@ -1000,6 +1000,7 @@ def test_d01_cli_late_pdf_failure_discloses_partial_output_safely(tmp_path, prep
     output = capsys.readouterr().out
     assert 'partial cover letter outputs' in output and 'retry' in output.lower()
     assert str(tmp_path) not in output and NAME not in output and CONTACT_EMAIL not in output
+
     assert out_json.is_file() and out_docx.is_file() and not out_pdf.exists()
 
     # Pre-write PDF-only failure must not make a false partial claim.
@@ -1139,3 +1140,138 @@ def test_d01_cli_partial_output_tracks_actual_invocation_writes(
         _assert_unchanged(recorded)
 
     assert str(tmp_path) not in output and NAME not in output and CONTACT_EMAIL not in output
+
+
+def test_d02_cover_letter_withholds_domain_shaped_title_in_initial_and_repair(prepared_bundle):
+    '''D02-R01/R03: Cover-letter initial and repair inputs withhold unsafe course titles and emit safe warnings.'''
+    from resume_assistant.models import EvidenceType
+    from resume_assistant.section_plan import PlannedResumeEntry, content_sha256
+
+    plan, catalog, snapshot, manifest = prepared_bundle
+    template = next(
+        rec for rec in catalog.evidence_records
+        if rec.evidence_type == EvidenceType.CERTIFICATION
+    )
+    unsafe = template.model_copy(update={
+        'evidence_id': 'd02-letter-unsafe',
+        'original_content': 'Example.ai Fundamentals',
+        'table_context': None,
+    })
+    safe = template.model_copy(update={
+        'evidence_id': 'd02-letter-safe',
+        'original_content': 'Production Python Engineering Certificate (Completed)',
+        'table_context': None,
+    })
+    updated_catalog = catalog.model_copy(update={
+        'evidence_records': [*catalog.evidence_records, unsafe, safe],
+    })
+    cert_section = next(s for s in plan.ordered_sections if s.section_id == 'certifications')
+    updated_cert = cert_section.model_copy(update={
+        'selected_evidence_ids': [*cert_section.selected_evidence_ids, unsafe.evidence_id, safe.evidence_id],
+        'entries': [
+            *cert_section.entries,
+            PlannedResumeEntry(
+                entry_id=unsafe.evidence_id,
+                source_section_reference='certifications-and-professional-development',
+                identity_evidence_id=unsafe.evidence_id,
+                grouping_basis='source_heading',
+                selected_evidence_ids=[unsafe.evidence_id],
+            ),
+            PlannedResumeEntry(
+                entry_id=safe.evidence_id,
+                source_section_reference='certifications-and-professional-development',
+                identity_evidence_id=safe.evidence_id,
+                grouping_basis='source_heading',
+                selected_evidence_ids=[safe.evidence_id],
+            ),
+        ],
+    })
+    prov_template = plan.evidence_provenance[0]
+    updated_plan = plan.model_copy(update={
+        'selected_evidence_ids': [*plan.selected_evidence_ids, unsafe.evidence_id, safe.evidence_id],
+        'ordered_sections': [
+            updated_cert if s.section_id == 'certifications' else s
+            for s in plan.ordered_sections
+        ],
+        'evidence_provenance': [
+            *plan.evidence_provenance,
+            prov_template.model_copy(update={
+                'evidence_id': unsafe.evidence_id,
+                'content_sha256': content_sha256(unsafe.original_content),
+            }),
+            prov_template.model_copy(update={
+                'evidence_id': safe.evidence_id,
+                'content_sha256': content_sha256(safe.original_content),
+            }),
+        ],
+    })
+
+    base_transport = CoverLetterTransport()
+    seen_inputs: list[str] = []
+
+    def repair_transport(url, headers, payload, timeout):
+        seen_inputs.append(payload['input'])
+        status, raw = base_transport(url, headers, payload, timeout)
+        if len(seen_inputs) == 1:
+            envelope = json.loads(raw.decode('utf-8'))
+            body = json.loads(envelope['output'][0]['content'][0]['text'])
+            body['salutation'] = 'Hi there,'
+            envelope['output'][0]['content'][0]['text'] = json.dumps(body)
+            return status, json.dumps(envelope).encode('utf-8')
+        return status, raw
+
+    client = AgentRouterClient(LLMConfig('offline-only'), http_post=repair_transport)
+    artifact = CoverLetterGenerator(client, max_repair_attempts=1).generate(
+        updated_plan, updated_catalog, snapshot, manifest,
+    )
+
+    assert len(seen_inputs) == 2
+    for sent in seen_inputs:
+        assert 'Example.ai' not in sent
+        assert 'Fundamentals' not in sent
+        assert 'Production Python Engineering Certificate (Completed)' in sent
+        assert 'SK1' not in sent  # supplemental resume-only skills stay excluded
+        assert 'credential_title_omitted' not in sent
+    assert artifact.validation.traceability_verified is True
+    warnings = [f for f in artifact.validation.findings if f.code == 'credential_title_omitted']
+    assert len(warnings) == 1
+    assert warnings[0].severity == 'warning'
+    assert 'Example.ai' not in warnings[0].message
+
+
+def test_d02_cover_letter_fails_closed_with_zero_provider_calls_when_empty(prepared_bundle):
+    '''D02-R03: Cover-letter generation makes zero provider calls when all selected evidence is withheld.'''
+    from resume_assistant.section_plan import content_sha256
+
+    plan, catalog, snapshot, manifest = prepared_bundle
+    cert_section = next(s for s in plan.ordered_sections if s.section_id == 'certifications')
+    cert_id = cert_section.selected_evidence_ids[0]
+    unsafe_text = 'Example.ai Fundamentals'
+    updated_catalog = catalog.model_copy(update={
+        'evidence_records': [
+            rec.model_copy(update={'original_content': unsafe_text, 'table_context': None})
+            if rec.evidence_id == cert_id else rec
+            for rec in catalog.evidence_records
+        ],
+    })
+    updated_plan = plan.model_copy(update={
+        'selected_evidence_ids': [cert_id],
+        'ordered_sections': [cert_section.model_copy(update={
+            'selected_evidence_ids': [cert_id],
+            'entries': [cert_section.entries[0].model_copy(update={
+                'identity_evidence_id': cert_id,
+                'selected_evidence_ids': [cert_id],
+            })],
+        })],
+        'prioritized_skills': [],
+        'evidence_provenance': [
+            prov.model_copy(update={'content_sha256': content_sha256(unsafe_text)})
+            if prov.evidence_id == cert_id else prov
+            for prov in plan.evidence_provenance
+        ],
+    })
+    transport = CoverLetterTransport()
+    client = AgentRouterClient(LLMConfig('offline-only'), http_post=transport)
+    with pytest.raises(CoverLetterGenerationError, match='no shareable selected evidence'):
+        CoverLetterGenerator(client).generate(updated_plan, updated_catalog, snapshot, manifest)
+    assert transport.calls == []

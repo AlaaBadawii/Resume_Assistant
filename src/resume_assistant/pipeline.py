@@ -640,12 +640,26 @@ def run_resume_pipeline(
             (section.section_id, len(section.entries) or section.item_count)
             for section in plan.ordered_sections
         )
-        overflow_warning = (
-            f'Generated {page_size} PDF spans {pdf_page_count} pages under compact-1page; '
-            'consider lowering max projects or certifications.'
-            if resolved_preset == 'compact-1page' and pdf_page_count > 1
+        fill_ratios = docx_renderer.pdf_page_fill_ratios(resume_pdf_path.read_bytes())
+        last_page_pct = (
+            int(round(fill_ratios[-1] * 100))
+            if fill_ratios and len(fill_ratios) == pdf_page_count
             else None
         )
+        if resolved_preset == 'compact-1page' and pdf_page_count > 1:
+            detail = f' (final page ~{last_page_pct}% full)' if last_page_pct is not None else ''
+            overflow_warning = (
+                f'Generated {page_size} PDF spans {pdf_page_count} pages under compact-1page{detail}; '
+                'consider lowering max projects or certifications.'
+            )
+        elif pdf_page_count > 1 and last_page_pct is not None and last_page_pct < 22:
+            overflow_warning = (
+                f'Generated {page_size} PDF has a sparse final page '
+                f'(page {pdf_page_count} ~{last_page_pct}% full); consider concise '
+                'content selection or compact-1page to avoid a trailing partial page.'
+            )
+        else:
+            overflow_warning = None
 
         notify(1.0, 'Done.')
         return PipelineResult(

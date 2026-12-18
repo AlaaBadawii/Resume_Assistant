@@ -1,7 +1,7 @@
 # D02 · Credential and course-title integrity
 
-AWAITING SPECIFICATION APPROVAL · M3 · [B2 AC2](../compact-document-usability/requirements.md)
-· [Approach](spec.md) · [Checks](validation.md)
+LOCAL TECHNICALLY VERIFIED (Mission 02 Stage 1) · M3 · [B2 AC2](../compact-document-usability/requirements.md)
+· [Approach](spec.md) · [Checks](validation.md) · [Delegation](../../engineering/mission-02-delegation.md)
 
 Users must be able to tell when privacy filtering would change a qualification.
 

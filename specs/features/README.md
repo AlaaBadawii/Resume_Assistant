@@ -11,8 +11,12 @@ and [Phase B authorization sheet](phase-a-readiness-review/phase-b.md).
 | B1 [current-source-regeneration](current-source-regeneration/validation.md) | ACCEPTED following A10, A2/A3 and explicit canonical authority. |
 | B2 [compact-document-usability](compact-document-usability/validation.md) | BLOCKED after evaluation on accepted B1 and A7/A9. Resolve D02, review findings and obtain owner layout acceptance. |
 | B3 [workflow-cache-acceptance](workflow-cache-acceptance/validation.md) | BLOCKED. Independent checks used A4/A8. Formal evaluation requires accepted B2, D01 correction and owner workflow review. |
-| D01 [letter-export-isolation](letter-export-isolation/spec.md) | IMPLEMENTED — AWAITING LOCAL REVIEW on `fix/letter-export-isolation` (baseline `45ae160095c9ddec81de7226af820afe66d23016`). M3, B3 AC2, A4/A8. |
-| D02 [course-title-integrity](course-title-integrity/spec.md) | AWAITING SPECIFICATION APPROVAL. M3, B2 AC2, B1 and A5. Proposed second, technically independent of D01. |
+| D01 [letter-export-isolation](letter-export-isolation/spec.md) | INTEGRATED via PR #7 (`958b14c506ddc3aeba683f53c85882a6d9b80001`, commit `d2f3fa2`). M3, B3 AC2, A4/A8. |
+| D02 [course-title-integrity](course-title-integrity/spec.md) | LOCAL TECHNICALLY VERIFIED (Mission 02 Stage 1) under [Mission 02 delegation](../engineering/mission-02-delegation.md). M3, B2 AC2, B1 and A5. |
+| D03–D05 [evidence-presentation-integrity](evidence-presentation-integrity/spec.md) | LOCAL TECHNICALLY VERIFIED (Mission 02 Stage 2) under [Mission 02 delegation](../engineering/mission-02-delegation.md). M3, B2 findings D03–D05. |
+| D08 [role-specific-selection](role-specific-selection/spec.md) | LOCAL TECHNICALLY VERIFIED (projection/prompt improvements); Planner Policy `2.2.0` PROPOSED — AWAITING OWNER APPROVAL. M3, B2 finding D08. |
+| D06/D07/D09 [document-reliability](document-reliability/spec.md) | LOCAL TECHNICALLY VERIFIED (Mission 02 Stage 4) under [Mission 02 delegation](../engineering/mission-02-delegation.md). M3, B2 findings D06, D07, D09. |
+| D10 [professional-resume-template](professional-resume-template/spec.md) | LOCAL TECHNICALLY VERIFIED (Mission 02 Stage 5) under [Mission 02 delegation](../engineering/mission-02-delegation.md); `executive` retained as default fallback. M3, B2 finding D10. |
 
 Owner requested both proposals before B2/B3 acceptance to address the
 [blocking findings](../engineering/phase-b-findings.md). Neither requires

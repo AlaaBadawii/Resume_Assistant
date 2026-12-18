@@ -159,11 +159,25 @@ Rules (mandatory):
   evaluation/testing capabilities directly aligned with target_job_context and
   reinforced by selected projects/experience entries; omit secondary, familiar, or
   peripheral languages/tools when space is constrained instead of padding buckets.
+  Use each entry's matched_skills list (when present) to allocate deeper bullet detail
+  and summary emphasis to entries most aligned with target_job_context.role_title,
+  while keeping lower-overlap entries concise and avoiding repetitive bullets across
+  projects, experience, and certifications.
 - Mandatory Quantified Metric Preservation: Whenever selected evidence contains
   grounded numbers or evaluation metrics (percentages, ratios such as 130/130, P@1,
   MRR, recall, test counts, team size, hours), preserve the exact grounded numbers in
   summary_sentences and the corresponding projects or professional-experience bullets.
-  Never strip grounded metrics into generic prose.
+  Never strip grounded metrics into generic prose. Always retain each metric's exact
+  label, baseline (when present), evaluation scope (distinguishing benchmark vs.
+  holdout results), and project ownership. Never present estimated, projected, or
+  target numbers as measured achievements—preserve their exact qualifier.
+- Table Header & Metadata Hygiene: Never emit table headers (such as "Field / Value",
+  "Language / Proficiency", or "Metric / Baseline / Final") as standalone entries or
+  bullets. Never emit raw metadata labels, internal statuses, or repository metadata
+  (such as "Status: In Progress", "Repository: Private", "Field: Value", or "Category: ...")
+  as standalone achievement bullets—keep status qualifiers (e.g. "(In Progress)"),
+  roles, dates, and organizations in structured entry header fields, and reserve bullets
+  for actual engineering contributions, architecture, and measured outcomes.
 - Cross-Section Overlap Condensation: When an initiative appears in both
   professional-experience and projects, avoid repeating the same bullet phrasing
   across both sections—keep the professional-experience entry to 1 to 2 concise

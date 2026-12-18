@@ -1,23 +1,24 @@
-# D02 validation · correction NOT RUN
+# D02 validation · LOCAL TECHNICALLY VERIFIED (Mission 02 Stage 1)
 
-[B2 evidence](../compact-document-usability/validation.md) records four
-failures against the original title. Implementation and fix validation are
-pending owner approval of [requirements](requirements.md) and [tasks](spec.md).
+[B2 evidence](../compact-document-usability/validation.md) recorded four
+failures against the original title. Owner approved whole-record omission with
+local warnings in Mission 02 ([spec](spec.md)).
 
-Use synthetic rows, paragraphs and injected responses only. Inspect initial
-and repair payloads locally. Add these cases to the relevant test modules.
+## Baseline reproduction (against `958b14c506ddc3aeba683f53c85882a6d9b80001`)
 
-| Trace | Reproduction and required regression result |
-|---|---|
-| D02-R01 / D02-AC1 | Synthetic `Example.ai Fundamentals` becomes `Fundamentals` in the current scrubber. Test both drafting paths, title-only and mixed records. Under the proposed policy require whole-record exclusion and a safe warning whenever the title would change. |
-| D02-R02 / D02-AC2 | Include plain titles, compound technology names, adjacent courses, multiline credential cells, completed and ongoing study. Verify identity, issuer, dates, status, evidence ordering and unchanged safe siblings through JSON and rendered text. |
-| D02-R03 / D02-AC3 | Include actual URL shapes, synthetic email and phone markers, mixed content and all-unsafe input. Inspect alias eligibility, supplemental resume-only scope, repair requests and diagnostics. Require zero calls on empty safe input and no leakage. |
+Verified baseline `_scrub_pii` silently shortened domain-shaped titles:
+- `'Example.ai Fundamentals'` → `'Fundamentals'`
+- `'IBM watsonx.ai Lab | Coursera | Completed'` → `'IBM Lab | Coursera | Completed'`
+- `'DeepLearning.AI RAG Systems'` → `'RAG Systems'`
 
-```sh
-.venv/bin/python -m pytest -q tests/test_resume_generation.py tests/test_cover_letter.py tests/test_extraction_privacy.py
-```
+## Requirement-to-test traceability (synthetic only)
 
-Exit requires all three criteria and [synthetic gates](../../engineering/verification-baseline.md).
-Record branch, baseline, paths, commands, counts, exclusions, warnings and
-deviations per the [handoff](../../engineering/phase-b-handoff.md).
-Keep the original four failures open for authorized B2 retest and owner review.
+| Trace | Synthetic regression tests | Result |
+|---|---|---|
+| D02-R01 / D02-AC1 | `test_d02_withholds_domain_shaped_course_titles_and_preserves_safe_siblings`, `test_d02_resume_repair_preserves_projection_and_surfaces_warning`, `test_d02_cover_letter_withholds_domain_shaped_title_in_initial_and_repair` | PASS |
+| D02-R02 / D02-AC2 | `test_d02_withholds_domain_shaped_course_titles_and_preserves_safe_siblings` (plain titles, compound tech names `Node.js`, verify-URL cell, multiline cell, parent In-Progress cert + safe/unsafe child courses, entry-identity cascade preventing orphan status) | PASS |
+| D02-R03 / D02-AC3 | `test_d02_resume_repair_preserves_projection_and_surfaces_warning`, `test_d02_cover_letter_withholds_domain_shaped_title_in_initial_and_repair`, `test_d02_fails_closed_with_zero_provider_calls_when_no_safe_evidence_remains`, `test_d02_cover_letter_fails_closed_with_zero_provider_calls_when_empty` | PASS |
+
+Executed: `.venv/bin/python -B -m pytest -p no:cacheprovider -q -k "test_d02_ or test_llm_input_scrubs_inline_pii or test_technical_skill_named_github or test_llm_input_handles_unresolved_source_span" tests/test_resume_generation.py tests/test_cover_letter.py` → `8 passed` (`0 failed`, `0 warnings`).
+Cumulative isolated synthetic gate and authorized Stage 6 private B2 reevaluation
+results are recorded in Mission 02 Stages 6–7.
