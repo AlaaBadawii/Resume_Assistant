@@ -368,22 +368,38 @@ class CoverLetterGenerator:
         catalog: CandidateEvidenceCatalog,
         header: DeterministicHeader,
         id_by_alias: dict[str, str],
+        *,
+        attempt_record: Optional[dict[str, object]] = None,
     ) -> tuple[CoverLetterPayload, GroundingValidationReport]:
         output_text = self._client.generate(
             instructions=COVER_LETTER_GENERATION_INSTRUCTIONS,
             input_text=input_text,
         )
+        if attempt_record is not None:
+            attempt_record['raw_output_text'] = output_text
         payload = parse_cover_letter_payload(output_text)
         payload = _resolve_cover_letter_aliases(payload, id_by_alias)
         report = validate_cover_letter(payload, plan, catalog, header, raise_on_error=False)
         if not report.traceability_verified:
+            details = _dedupe_repair_details([
+                {'code': f.code, 'location': f.location, 'message': f.message}
+                for f in report.findings if f.severity == 'error'
+            ])
+            if attempt_record is not None:
+                attempt_record['status'] = 'validation_failed'
+                attempt_record['repair_details'] = details
+                attempt_record['validation_findings'] = [
+                    f.model_dump(mode='json') for f in report.findings
+                ]
             raise CoverLetterGenerationError(
                 'Generated cover letter requires repair.',
-                repair_details=_dedupe_repair_details([
-                    {'code': f.code, 'location': f.location, 'message': f.message}
-                    for f in report.findings if f.severity == 'error'
-                ]),
+                repair_details=details,
             )
+        if attempt_record is not None:
+            attempt_record['status'] = 'succeeded'
+            attempt_record['validation_findings'] = [
+                f.model_dump(mode='json') for f in report.findings
+            ]
         return payload, report
 
     def generate(
@@ -392,6 +408,8 @@ class CoverLetterGenerator:
         catalog: CandidateEvidenceCatalog,
         snapshot: Optional[DocumentSnapshot] = None,
         manifest: Optional[PublicationManifest] = None,
+        *,
+        debug_trace: Optional[list[dict[str, object]]] = None,
     ) -> CoverLetterArtifact:
         try:
             hydrated = hydrate_plan_evidence(plan, catalog, snapshot, manifest)
@@ -400,12 +418,30 @@ class CoverLetterGenerator:
         original_input, id_by_alias = _letter_input(hydrated)
         input_text = original_input
         for attempt in range(self._max_repair_attempts + 1):
+            attempt_record: Optional[dict[str, object]] = None
+            if debug_trace is not None:
+                attempt_record = {
+                    'attempt': attempt + 1,
+                    'kind': 'initial' if attempt == 0 else 'repair',
+                    'model': self._client.model,
+                    'prompt_version': COVER_LETTER_PROMPT_VERSION,
+                    'instructions': COVER_LETTER_GENERATION_INSTRUCTIONS,
+                    'input_text': input_text,
+                    'status': 'started',
+                }
+                debug_trace.append(attempt_record)
             try:
                 payload, report = self._attempt(
                     input_text, plan, catalog, hydrated.header, id_by_alias,
+                    attempt_record=attempt_record,
                 )
                 break
             except CoverLetterGenerationError as error:
+                if attempt_record is not None and attempt_record.get('status') == 'started':
+                    attempt_record['status'] = 'error'
+                    attempt_record['repair_details'] = _sanitize_repair_details(
+                        error.repair_details
+                    )
                 if attempt >= self._max_repair_attempts:
                     if self._max_repair_attempts == 1:
                         message = (
@@ -447,8 +483,9 @@ def generate_cover_letter(
     client: AgentRouterClient,
     *,
     max_repair_attempts: int = 1,
+    debug_trace: Optional[list[dict[str, object]]] = None,
 ) -> CoverLetterArtifact:
     '''Generate a validated cover letter from a local planning handoff.'''
     return CoverLetterGenerator(
         client, max_repair_attempts=max_repair_attempts
-    ).generate(plan, catalog, snapshot, manifest)
+    ).generate(plan, catalog, snapshot, manifest, debug_trace=debug_trace)

@@ -85,6 +85,7 @@ class PipelineResult:
     overflow_warning: Optional[str] = None
     resume_preview_markdown: str = ''
     retained_components: tuple[int, int] | None = None
+    debug_prompt_path: Optional[Path] = None
 
 
 @dataclass(frozen=True)
@@ -111,6 +112,7 @@ class CoverLetterResult:
     findings: tuple[tuple[str, str, str], ...]
     cover_letter_text: str
     overflow_warning: Optional[str] = None
+    debug_prompt_path: Optional[Path] = None
 
 
 @dataclass(frozen=True)
@@ -524,8 +526,10 @@ def run_resume_pipeline(
     projects_first: bool = False,
     include_languages: bool = False,
     page_size: str = docx_renderer.DEFAULT_PAGE_SIZE,
+    template: str = docx_renderer.TEMPLATE_CLASSIC,
     strict_metrics: bool = False,
     force_extract: bool = False,
+    debug_prompt: bool = False,
     progress_callback: Optional[Callable[[float, str], None]] = None,
     sleep_fn: Callable[[float], None] = time.sleep,
     project_root: Optional[Path] = None,
@@ -543,6 +547,7 @@ def run_resume_pipeline(
         raise PipelineInputError('Please paste a non-empty job description before generating.')
     sanitized_instructions = sanitize_user_instructions(user_instructions)
     docx_renderer.resolve_page_size(page_size)
+    resolved_template = docx_renderer.resolve_template(template)
     resolved_preset = None if preset in (None, '', 'default') else preset
 
     root = Path(os.path.abspath(project_root if project_root is not None else cli_module.PROJECT_ROOT))
@@ -589,9 +594,11 @@ def run_resume_pipeline(
                 output_docx_path=resume_docx_path,
                 output_pdf_path=resume_pdf_path,
                 page_size=page_size,
+                template=resolved_template,
                 strict_metrics=strict_metrics,
                 user_instructions=sanitized_instructions,
                 max_repair_attempts=2,
+                debug_prompt=debug_prompt,
             ),
             sleep_fn=sleep_fn,
         )
@@ -602,7 +609,10 @@ def run_resume_pipeline(
             for tier in (1, 2):
                 notify(0.88, f'Auto-fitting 1-page layout (compact tier {tier}/2)...')
                 fitted_docx = docx_renderer.render_docx_bytes(
-                    artifact, page_size=page_size, compact_tier=tier
+                    artifact,
+                    page_size=page_size,
+                    compact_tier=tier,
+                    template=resolved_template,
                 )
                 with PrivateOutput(root, resume_docx_path) as docx_target:
                     docx_target.write_bytes(fitted_docx)
@@ -692,6 +702,10 @@ def run_resume_pipeline(
             compact_tier=compact_tier,
             overflow_warning=overflow_warning,
             resume_preview_markdown=format_resume_preview_markdown(artifact),
+            debug_prompt_path=(
+                resume_pdf_path.with_name(f'{resume_pdf_path.stem}_llm_debug.json')
+                if debug_prompt else None
+            ),
         )
     except PipelineStageError:
         raise
@@ -712,7 +726,9 @@ def run_cover_letter_pipeline(
     projects_first: bool = False,
     include_languages: bool = False,
     page_size: str = docx_renderer.DEFAULT_PAGE_SIZE,
+    template: str = docx_renderer.TEMPLATE_CLASSIC,
     force_extract: bool = False,
+    debug_prompt: bool = False,
     progress_callback: Optional[Callable[[float, str], None]] = None,
     sleep_fn: Callable[[float], None] = time.sleep,
     project_root: Optional[Path] = None,
@@ -729,6 +745,7 @@ def run_cover_letter_pipeline(
     if not sanitized_job_description.strip():
         raise PipelineInputError('Please paste a non-empty job description before generating.')
     docx_renderer.resolve_page_size(page_size)
+    resolved_template = docx_renderer.resolve_template(template)
     resolved_preset = None if preset in (None, '', 'default') else preset
 
     root = Path(os.path.abspath(project_root if project_root is not None else cli_module.PROJECT_ROOT))
@@ -779,7 +796,9 @@ def run_cover_letter_pipeline(
                 output_docx_path=cover_letter_docx_path,
                 output_pdf_path=cover_letter_pdf_path,
                 page_size=page_size,
+                template=resolved_template,
                 max_repair_attempts=2,
+                debug_prompt=debug_prompt,
             ),
             sleep_fn=sleep_fn,
         )
@@ -817,6 +836,10 @@ def run_cover_letter_pipeline(
             findings=findings,
             cover_letter_text=cover_letter_text,
             overflow_warning=overflow_warning,
+            debug_prompt_path=(
+                cover_letter_pdf_path.with_name(f'{cover_letter_pdf_path.stem}_llm_debug.json')
+                if debug_prompt else None
+            ),
         )
     except PipelineStageError:
         raise

@@ -542,7 +542,7 @@ def test_first_gradio_click_exports_named_private_downloads(tmp_path, monkeypatc
 
     monkeypatch.setattr(docx_renderer, 'find_pdf_converter', lambda *args: 'offline-writer')
     monkeypatch.setattr(subprocess, 'run', writer)
-    data = asyncio.run(app.process_api(click, [JOB_TEXT, '', 'compact-1page', 'A4', 3, 6, False]))['data']
+    data = asyncio.run(app.process_api(click, [JOB_TEXT, '', 'compact-1page', 'A4', 3, 6, False, 'classic', False]))['data']
 
     result, = results
     assert '1 / 1 (A4)' in data[0] and result.compact_tier == 1
@@ -817,7 +817,7 @@ def test_gradio_ui_build_handlers_and_loopback_launch(tmp_path, caplog):
     blocked_app.has_launched = True
     blocked_app.blocked_paths = [str(fake_pdf)]
     click = next(fn for fn in blocked_app.fns.values() if fn.fn and fn.fn.__name__ == '_click')
-    data = asyncio.run(blocked_app.process_api(click, [JOB_TEXT, '', 'compact-1page', 'A4', 3, 6, False]))['data']
+    data = asyncio.run(blocked_app.process_api(click, [JOB_TEXT, '', 'compact-1page', 'A4', 3, 6, False, 'classic', False]))['data']
     assert data[1:3] == [None, None]
     assert 'Stage 5/5 — Download Preparation Failed' in data[0] and 'Gradio temporary directory' in caplog.text
     assert str(fake_pdf) not in data[0] + caplog.text

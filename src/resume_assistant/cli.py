@@ -527,6 +527,39 @@ def _reject_generation_aliases(
         )
 
 
+def _llm_debug_path(
+    output_pdf_path: Path | None,
+    output_docx_path: Path | None,
+    output_json_path: Path,
+) -> Path:
+    anchor = output_pdf_path or output_docx_path or output_json_path
+    return anchor.with_name(f'{anchor.stem}_llm_debug.json')
+
+
+def _write_llm_debug_trace(
+    root: Path,
+    debug_path: Path,
+    trace: list[dict[str, object]],
+    *,
+    kind: str,
+    template: str,
+) -> None:
+    if not trace:
+        return
+    payload = json.dumps(
+        {
+            'document_kind': kind,
+            'template': template,
+            'attempt_count': len(trace),
+            'attempts': trace,
+        },
+        ensure_ascii=False,
+        indent=2,
+    )
+    with PrivateOutput(root, debug_path) as target:
+        target.write_json(payload)
+
+
 def run_generate_resume(
     plan_path: Path,
     candidate_evidence_path: Path,
@@ -536,9 +569,11 @@ def run_generate_resume(
     *,
     project_root: Path | None = None,
     page_size: str = docx_renderer.DEFAULT_PAGE_SIZE,
+    template: str = docx_renderer.TEMPLATE_CLASSIC,
     strict_metrics: bool = False,
     user_instructions: str | None = None,
     max_repair_attempts: int = 1,
+    debug_prompt: bool = False,
 ) -> tuple[Path, Path | None, TailoredResumeArtifact]:
     root = PROJECT_ROOT if project_root is None else Path(project_root)
     if output_docx_path is None and output_pdf_path is None:
@@ -554,6 +589,7 @@ def run_generate_resume(
     if output_pdf_path is not None:
         output_pdf_path = normalize_output_path(root, output_pdf_path)
     docx_renderer.resolve_page_size(page_size)
+    resolved_template = docx_renderer.resolve_template(template)
     if output_pdf_path is not None and docx_renderer.render_resume_pdf is _DEFAULT_RENDER_RESUME_PDF:
         docx_renderer.find_pdf_converter()
     try:
@@ -611,16 +647,28 @@ def run_generate_resume(
             _reject_generation_aliases(outputs, protected_paths)
 
         client = AgentRouterClient(LLMConfig.from_env())
-        artifact = generate_tailored_resume(
-            plan,
-            catalog,
-            snapshot,
-            manifest,
-            client,
-            strict_metrics=strict_metrics,
-            user_instructions=user_instructions,
-            max_repair_attempts=max_repair_attempts,
-        )
+        debug_trace: list[dict[str, object]] | None = [] if debug_prompt else None
+        try:
+            artifact = generate_tailored_resume(
+                plan,
+                catalog,
+                snapshot,
+                manifest,
+                client,
+                strict_metrics=strict_metrics,
+                user_instructions=user_instructions,
+                max_repair_attempts=max_repair_attempts,
+                debug_trace=debug_trace,
+            )
+        finally:
+            if debug_trace:
+                _write_llm_debug_trace(
+                    root,
+                    _llm_debug_path(output_pdf_path, output_docx_path, output_json_path),
+                    debug_trace,
+                    kind='resume',
+                    template=resolved_template,
+                )
 
         payload = artifact.model_dump_json(indent=2, warnings='error')
         restored = TailoredResumeArtifact.model_validate_json(payload)
@@ -630,7 +678,9 @@ def run_generate_resume(
             )
 
         docx_bytes = (
-            docx_renderer.render_docx_bytes(artifact, page_size=page_size)
+            docx_renderer.render_docx_bytes(
+                artifact, page_size=page_size, template=resolved_template
+            )
             if docx_target is not None else None
         )
 
@@ -644,7 +694,10 @@ def run_generate_resume(
 
         if pdf_target is not None and docx_target is None:
             docx_renderer.render_resume_pdf(
-                artifact, output_pdf_path, page_size=page_size
+                artifact,
+                output_pdf_path,
+                page_size=page_size,
+                template=resolved_template,
             )
             pdf_target.ensure_current()
             json_target.write_json(payload)
@@ -673,7 +726,9 @@ def run_generate_cover_letter(
     *,
     project_root: Path | None = None,
     page_size: str = docx_renderer.DEFAULT_PAGE_SIZE,
+    template: str = docx_renderer.TEMPLATE_CLASSIC,
     max_repair_attempts: int = 1,
+    debug_prompt: bool = False,
 ) -> tuple[Path, Path | None, CoverLetterArtifact]:
     root = PROJECT_ROOT if project_root is None else Path(project_root)
     if output_docx_path is None and output_pdf_path is None:
@@ -689,6 +744,7 @@ def run_generate_cover_letter(
     if output_pdf_path is not None:
         output_pdf_path = normalize_output_path(root, output_pdf_path)
     docx_renderer.resolve_page_size(page_size)
+    resolved_template = docx_renderer.resolve_template(template)
     if output_pdf_path is not None and docx_renderer.render_cover_letter_pdf is _DEFAULT_RENDER_COVER_LETTER_PDF:
         docx_renderer.find_pdf_converter()
 
@@ -747,14 +803,26 @@ def run_generate_cover_letter(
             _reject_generation_aliases(outputs, protected_paths, label='Cover letter')
 
         client = AgentRouterClient(LLMConfig.from_env())
-        artifact = generate_cover_letter(
-            plan,
-            catalog,
-            snapshot,
-            manifest,
-            client,
-            max_repair_attempts=max_repair_attempts,
-        )
+        debug_trace: list[dict[str, object]] | None = [] if debug_prompt else None
+        try:
+            artifact = generate_cover_letter(
+                plan,
+                catalog,
+                snapshot,
+                manifest,
+                client,
+                max_repair_attempts=max_repair_attempts,
+                debug_trace=debug_trace,
+            )
+        finally:
+            if debug_trace:
+                _write_llm_debug_trace(
+                    root,
+                    _llm_debug_path(output_pdf_path, output_docx_path, output_json_path),
+                    debug_trace,
+                    kind='cover_letter',
+                    template=resolved_template,
+                )
 
         payload = artifact.model_dump_json(indent=2, warnings='error')
         restored = CoverLetterArtifact.model_validate_json(payload)
@@ -764,7 +832,9 @@ def run_generate_cover_letter(
             )
 
         docx_bytes = (
-            docx_renderer.render_cover_letter_docx_bytes(artifact, page_size=page_size)
+            docx_renderer.render_cover_letter_docx_bytes(
+                artifact, page_size=page_size, template=resolved_template
+            )
             if docx_target is not None else None
         )
 
@@ -780,7 +850,10 @@ def run_generate_cover_letter(
         try:
             if pdf_target is not None and docx_target is None:
                 docx_renderer.render_cover_letter_pdf(
-                    artifact, output_pdf_path, page_size=page_size
+                    artifact,
+                    output_pdf_path,
+                    page_size=page_size,
+                    template=resolved_template,
                 )
                 published.append('PDF')
                 pdf_target.ensure_current()
@@ -1163,6 +1236,17 @@ def main(argv=None) -> int:
         help=f'DOCX page size (default: {docx_renderer.DEFAULT_PAGE_SIZE}).',
     )
     generate_parser.add_argument(
+        '--template',
+        default=docx_renderer.TEMPLATE_CLASSIC,
+        choices=list(docx_renderer.SUPPORTED_TEMPLATES),
+        help=f'Document visual template (default: {docx_renderer.TEMPLATE_CLASSIC}).',
+    )
+    generate_parser.add_argument(
+        '--debug-prompt',
+        action='store_true',
+        help='Save exact LLM prompt and validation/repair trace JSON next to the output PDF.',
+    )
+    generate_parser.add_argument(
         '--strict-metrics',
         action='store_true',
         help='Treat ungrounded numeric claims as hard failures.',
@@ -1206,6 +1290,17 @@ def main(argv=None) -> int:
         default=docx_renderer.DEFAULT_PAGE_SIZE,
         choices=sorted(docx_renderer.PAGE_SIZES),
         help=f'DOCX page size (default: {docx_renderer.DEFAULT_PAGE_SIZE}).',
+    )
+    cover_letter_parser.add_argument(
+        '--template',
+        default=docx_renderer.TEMPLATE_CLASSIC,
+        choices=list(docx_renderer.SUPPORTED_TEMPLATES),
+        help=f'Document visual template (default: {docx_renderer.TEMPLATE_CLASSIC}).',
+    )
+    cover_letter_parser.add_argument(
+        '--debug-prompt',
+        action='store_true',
+        help='Save exact LLM prompt and validation/repair trace JSON next to the output PDF.',
     )
     args = parser.parse_args(argv)
     if args.command == 'extract-master':
@@ -1377,8 +1472,10 @@ def main(argv=None) -> int:
                 output_docx_path=Path(args.output_docx) if args.output_docx is not None else None,
                 output_pdf_path=Path(args.output_pdf) if args.output_pdf is not None else None,
                 page_size=args.page_size,
+                template=args.template,
                 strict_metrics=args.strict_metrics,
                 user_instructions=args.instructions,
+                debug_prompt=args.debug_prompt,
             )
         except UnicodeDecodeError:
             print('error: input file is not valid UTF-8 text')
@@ -1426,6 +1523,8 @@ def main(argv=None) -> int:
                 output_docx_path=Path(args.output_docx) if args.output_docx is not None else None,
                 output_pdf_path=Path(args.output_pdf) if args.output_pdf is not None else None,
                 page_size=args.page_size,
+                template=args.template,
+                debug_prompt=args.debug_prompt,
             )
         except UnicodeDecodeError:
             print('error: input file is not valid UTF-8 text')

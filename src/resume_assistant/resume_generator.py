@@ -1639,6 +1639,306 @@ def _skill_grounded_in_evidence(
     return found_match
 
 
+_MONTH_ABBR_BY_NAME: dict[str, str] = {
+    'jan': 'jan', 'january': 'jan',
+    'feb': 'feb', 'february': 'feb',
+    'mar': 'mar', 'march': 'mar',
+    'apr': 'apr', 'april': 'apr',
+    'may': 'may',
+    'jun': 'jun', 'june': 'jun',
+    'jul': 'jul', 'july': 'jul',
+    'aug': 'aug', 'august': 'aug',
+    'sep': 'sep', 'sept': 'sep', 'september': 'sep',
+    'oct': 'oct', 'october': 'oct',
+    'nov': 'nov', 'november': 'nov',
+    'dec': 'dec', 'december': 'dec',
+}
+_MONTH_BY_NUMBER: dict[int, str] = {
+    1: 'jan', 2: 'feb', 3: 'mar', 4: 'apr', 5: 'may', 6: 'jun',
+    7: 'jul', 8: 'aug', 9: 'sep', 10: 'oct', 11: 'nov', 12: 'dec',
+}
+_MONTH_PATTERN = (
+    r'(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|'
+    r'jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|'
+    r'oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\.?'
+)
+_DATE_EXPR = (
+    rf'(?:'
+    rf'(?P<m1>{_MONTH_PATTERN})\s+(?P<d1>[0-3]?\d)(?:st|nd|rd|th)?(?:,?\s+(?P<y1>(?:19|20)\d{{2}}))?'
+    rf'|(?P<d2>[0-3]?\d)(?:st|nd|rd|th)?\s+(?P<m2>{_MONTH_PATTERN})(?:,?\s+(?P<y2>(?:19|20)\d{{2}}))?'
+    rf'|(?P<m3>{_MONTH_PATTERN}),?\s+(?P<y3>(?:19|20)\d{{2}})'
+    rf'|(?P<iy>(?:19|20)\d{{2}})-(?P<im>0?[1-9]|1[0-2])-(?P<id>[0-3]?\d)'
+    rf')'
+)
+_DATE_TOKEN_RE = re.compile(rf'(?<!\w){_DATE_EXPR}(?!\w)', re.IGNORECASE)
+_NOT_YET_STARTED_RE = re.compile(
+    r'\b(?:'
+    r'has\s+not\s+(?:yet\s+)?started'
+    r'|have\s+not\s+(?:yet\s+)?started'
+    r"|hasn['’]t\s+(?:yet\s+)?started"
+    r"|haven['’]t\s+(?:yet\s+)?started"
+    r'|not\s+yet\s+started'
+    r'|not\s+started\s+yet'
+    r'|yet\s+to\s+(?:start|begin)'
+    r'|has\s+not\s+(?:yet\s+)?begun'
+    r'|not\s+yet\s+begun'
+    r')\b',
+    re.IGNORECASE,
+)
+_ACCEPTANCE_DATE_RE = re.compile(
+    rf'\b(?:accepted|offer(?:\s+accepted)?|admitted|selected)(?:\s+(?:on|in))?\s*[:\-]?\s*(?P<date>{_DATE_EXPR})(?!\w)',
+    re.IGNORECASE,
+)
+_SCHEDULED_START_DATE_RE = re.compile(
+    rf'\b(?:scheduled\s+to\s+(?:start|begin)|expected\s+to\s+(?:start|begin)|'
+    rf'planned\s+to\s+(?:start|begin)|set\s+to\s+(?:start|begin)|slated\s+to\s+(?:start|begin)|'
+    rf'starts?|starting|begins?|beginning|start\s+date(?:\s+is)?)\s*(?:on|in|:|-)?\s*(?P<date>{_DATE_EXPR})(?!\w)',
+    re.IGNORECASE,
+)
+_START_CLAIM_DATE_RE = re.compile(
+    rf'\b(?:starting|started|starts?|beginning|begins?|began|commencing|commenced|'
+    rf'since|from|effective|scheduled\s+to\s+(?:start|begin)|expected\s+to\s+(?:start|begin)|'
+    rf'planned\s+to\s+(?:start|begin)|set\s+to\s+(?:start|begin)|slated\s+to\s+(?:start|begin)|'
+    rf'start\s+date(?:\s+is)?)\s*(?:on|in|as\s+of|:|-)?\s*(?P<date>{_DATE_EXPR})(?!\w)',
+    re.IGNORECASE,
+)
+_UNSTARTED_DATES_ACTIVE_OR_COMPLETED_RE = re.compile(
+    r'\b(?:present|current|currently|ongoing|to\s+date|now|completed|finished|concluded|started|began|since)\b',
+    re.IGNORECASE,
+)
+_UNSTARTED_INCOMING_OR_SCHEDULED_RE = re.compile(
+    r'\b(?:incoming|upcoming|scheduled|expected|planned|slated|not\s+yet\s+started|has\s+not\s+(?:yet\s+)?started|yet\s+to\s+start|tbd|to\s+be\s+confirmed)\b',
+    re.IGNORECASE,
+)
+_UNSTARTED_ACCEPTED_LABEL_RE = re.compile(
+    r'\b(?:accepted|offer(?:\s+accepted)?)\b',
+    re.IGNORECASE,
+)
+_UNSTARTED_BULLET_EXPLICIT_ACTIVE_RE = re.compile(
+    r'\b(?:'
+    r'currently\s+(?:working|developing|building|leading|serving|contributing|interning|designing|implementing)'
+    r'|to\s+date|to\s+present|ongoing\s+(?:internship|placement|role)'
+    r'|(?:successfully\s+)?(?:completed|finished)\s+(?:the\s+|this\s+|an?\s+)?(?:internship|placement|role|program|training)'
+    r')\b',
+    re.IGNORECASE,
+)
+_UNSTARTED_ACTIVE_WORK_VERB_RE = re.compile(
+    r'(?<!\bwill\s)(?<!\bto\s)\b(?:'
+    r'built|developed|designed|implemented|deployed|delivered|maintained|'
+    r'engineered|architected|led|managed|reduced|improved|increased|achieved|'
+    r'developing|building|working\s+on|maintaining|deploying|delivering|implementing'
+    r')\b',
+    re.IGNORECASE,
+)
+_PROSPECTIVE_VERB_PREFIX_RE = re.compile(
+    r'\b(?:will|to|expected\s+to|scheduled\s+to|planned\s+to|slated\s+to|set\s+to|focused\s+on|focusing\s+on|focused\s+around|aiming\s+to)\s+$',
+    re.IGNORECASE,
+)
+
+
+def _parse_date_match(match: re.Match[str]) -> Optional[tuple[str, Optional[int], Optional[int]]]:
+    if match.group('m1'):
+        month = _MONTH_ABBR_BY_NAME.get(match.group('m1').rstrip('.').lower())
+        day = int(match.group('d1'))
+        year = int(match.group('y1')) if match.group('y1') else None
+        return (month, day, year) if month else None
+    if match.group('m2'):
+        month = _MONTH_ABBR_BY_NAME.get(match.group('m2').rstrip('.').lower())
+        day = int(match.group('d2'))
+        year = int(match.group('y2')) if match.group('y2') else None
+        return (month, day, year) if month else None
+    if match.group('m3'):
+        month = _MONTH_ABBR_BY_NAME.get(match.group('m3').rstrip('.').lower())
+        year = int(match.group('y3'))
+        return (month, None, year) if month else None
+    if match.group('iy'):
+        month = _MONTH_BY_NUMBER.get(int(match.group('im')))
+        day = int(match.group('id'))
+        year = int(match.group('iy'))
+        return (month, day, year) if month else None
+    return None
+
+
+def _parse_date_text(text: str) -> Optional[tuple[str, Optional[int], Optional[int]]]:
+    match = _DATE_TOKEN_RE.search(text or '')
+    return _parse_date_match(match) if match else None
+
+
+def _dates_match(
+    left: tuple[str, Optional[int], Optional[int]],
+    right: tuple[str, Optional[int], Optional[int]],
+) -> bool:
+    if left[0] != right[0]:
+        return False
+    if left[1] is not None and right[1] is not None and left[1] != right[1]:
+        return False
+    if left[2] is not None and right[2] is not None and left[2] != right[2]:
+        return False
+    return True
+
+
+def _extract_unstarted_placement_dates(
+    evidence_texts: Iterable[str],
+) -> tuple[bool, list[tuple[str, Optional[int], Optional[int]]], list[tuple[str, Optional[int], Optional[int]]]]:
+    combined = '\n'.join(text for text in evidence_texts if text)
+    if not _NOT_YET_STARTED_RE.search(combined):
+        return False, [], []
+    acceptance_dates: list[tuple[str, Optional[int], Optional[int]]] = []
+    scheduled_start_dates: list[tuple[str, Optional[int], Optional[int]]] = []
+    for text in evidence_texts:
+        for match in _ACCEPTANCE_DATE_RE.finditer(text or ''):
+            parsed = _parse_date_text(match.group('date'))
+            if parsed is not None:
+                acceptance_dates.append(parsed)
+        for match in _SCHEDULED_START_DATE_RE.finditer(text or ''):
+            parsed = _parse_date_text(match.group('date'))
+            if parsed is not None:
+                scheduled_start_dates.append(parsed)
+    return True, acceptance_dates, scheduled_start_dates
+
+
+def _check_unstarted_placement_entry(
+    entry,
+    entry_content: list[str],
+    entry_location: str,
+    add: Callable[[str, str, str, str, Iterable[str]], None],
+) -> None:
+    not_yet_started, acceptance_dates, scheduled_start_dates = _extract_unstarted_placement_dates(
+        entry_content
+    )
+    if not not_yet_started:
+        return
+
+    def matches_any(
+        candidate: tuple[str, Optional[int], Optional[int]],
+        pool: list[tuple[str, Optional[int], Optional[int]]],
+    ) -> bool:
+        return any(_dates_match(candidate, item) for item in pool)
+
+    dates_text = (entry.dates or '').strip()
+    if dates_text:
+        dates_location = f'{entry_location}.dates'
+        dates_without_not_started = _NOT_YET_STARTED_RE.sub(' ', dates_text)
+        if _UNSTARTED_DATES_ACTIVE_OR_COMPLETED_RE.search(dates_without_not_started):
+            add(
+                'error',
+                'unstarted_placement_active_or_completed',
+                dates_location,
+                'Selected evidence explicitly states this placement has not yet started; '
+                'do not present it as active, ongoing, started, or completed in dates.',
+                (),
+            )
+        explicit_start_dates = [
+            parsed
+            for match in _START_CLAIM_DATE_RE.finditer(dates_text)
+            if (parsed := _parse_date_text(match.group('date'))) is not None
+        ]
+        all_dates = [
+            parsed
+            for match in _DATE_TOKEN_RE.finditer(dates_text)
+            if (parsed := _parse_date_match(match)) is not None
+        ]
+        acceptance_as_start = False
+        unsupported_start = False
+        for parsed in explicit_start_dates:
+            if matches_any(parsed, acceptance_dates) and not matches_any(parsed, scheduled_start_dates):
+                acceptance_as_start = True
+            elif not matches_any(parsed, scheduled_start_dates):
+                unsupported_start = True
+        for parsed in all_dates:
+            if matches_any(parsed, acceptance_dates) and not matches_any(parsed, scheduled_start_dates):
+                if not _UNSTARTED_ACCEPTED_LABEL_RE.search(dates_text):
+                    acceptance_as_start = True
+            elif not matches_any(parsed, scheduled_start_dates):
+                unsupported_start = True
+        if acceptance_as_start:
+            add(
+                'error',
+                'unstarted_placement_acceptance_as_start',
+                dates_location,
+                'Selected evidence explicitly states this placement has not yet started; '
+                'do not present the offer-acceptance date as a start date. '
+                'Use faithful incoming/scheduled wording or omit the dates field.',
+                (),
+            )
+        if unsupported_start:
+            add(
+                'error',
+                'unstarted_placement_unsupported_start_date',
+                dates_location,
+                'Selected evidence explicitly states this placement has not yet started '
+                'and does not support the claimed start date. '
+                'Use only a supported scheduled start date, incoming wording, or omit dates.',
+                (),
+            )
+        if (
+            all_dates
+            and not acceptance_as_start
+            and not unsupported_start
+            and not _UNSTARTED_DATES_ACTIVE_OR_COMPLETED_RE.search(dates_without_not_started)
+            and not _UNSTARTED_INCOMING_OR_SCHEDULED_RE.search(dates_text)
+            and not _UNSTARTED_ACCEPTED_LABEL_RE.search(dates_text)
+        ):
+            add(
+                'error',
+                'unstarted_placement_active_or_completed',
+                dates_location,
+                'Selected evidence explicitly states this placement has not yet started; '
+                'qualify any displayed date as incoming, scheduled, or not yet started, or omit dates.',
+                (),
+            )
+
+    for bullet_index, bullet in enumerate(entry.bullets):
+        bullet_text = (bullet.text or '').strip()
+        if not bullet_text:
+            continue
+        bullet_location = f'{entry_location}.bullets[{bullet_index}]'
+        acceptance_as_start = False
+        unsupported_start = False
+        for match in _START_CLAIM_DATE_RE.finditer(bullet_text):
+            parsed = _parse_date_text(match.group('date'))
+            if parsed is None:
+                continue
+            if matches_any(parsed, acceptance_dates) and not matches_any(parsed, scheduled_start_dates):
+                acceptance_as_start = True
+            elif not matches_any(parsed, scheduled_start_dates):
+                unsupported_start = True
+        if acceptance_as_start:
+            add(
+                'error',
+                'unstarted_placement_acceptance_as_start',
+                bullet_location,
+                'Selected evidence explicitly states this placement has not yet started; '
+                'do not turn the offer-acceptance date into a start date.',
+                bullet.evidence_ids,
+            )
+        if unsupported_start:
+            add(
+                'error',
+                'unstarted_placement_unsupported_start_date',
+                bullet_location,
+                'Selected evidence explicitly states this placement has not yet started '
+                'and does not support the claimed start date.',
+                bullet.evidence_ids,
+            )
+        active_or_completed = bool(_UNSTARTED_BULLET_EXPLICIT_ACTIVE_RE.search(bullet_text))
+        if not active_or_completed:
+            for match in _UNSTARTED_ACTIVE_WORK_VERB_RE.finditer(bullet_text):
+                prefix = bullet_text[max(0, match.start() - 32):match.start()]
+                if not _PROSPECTIVE_VERB_PREFIX_RE.search(prefix):
+                    active_or_completed = True
+                    break
+        if active_or_completed:
+            add(
+                'error',
+                'unstarted_placement_active_or_completed',
+                bullet_location,
+                'Selected evidence explicitly states this placement has not yet started; '
+                'do not present it as active or completed work.',
+                bullet.evidence_ids,
+            )
+
+
 def validate_tailored_resume(
     payload: TailoredResumePayload,
     plan: ResumeSectionPlan,
@@ -1930,6 +2230,7 @@ def validate_tailored_resume(
                         field_value, entry_content, f'{entry_location}.{field_name}',
                         metric_severity, add,
                     )
+            _check_unstarted_placement_entry(entry, entry_content, entry_location, add)
 
     traceability_verified = not any(
         finding.severity == 'error' and finding.code != 'ungrounded_metric'
@@ -2240,11 +2541,15 @@ class ResumeGenerator:
         plan: ResumeSectionPlan,
         catalog: CandidateEvidenceCatalog,
         hydrated: HydratedGenerationInput,
+        *,
+        attempt_record: Optional[dict[str, object]] = None,
     ) -> tuple[TailoredResumePayload, GroundingValidationReport]:
         output_text = self._client.generate(
             instructions=RESUME_GENERATION_INSTRUCTIONS,
             input_text=input_text,
         )
+        if attempt_record is not None:
+            attempt_record['raw_output_text'] = output_text
         payload = parse_tailored_resume_payload(output_text)
         payload = _resolve_payload_aliases(
             payload,
@@ -2259,14 +2564,23 @@ class ResumeGenerator:
             raise_on_error=False,
         )
         if _requires_repair(report, self._strict_metrics):
+            details = _validation_repair_details(
+                report, payload=payload, plan=plan, hydrated=hydrated
+            )
+            if attempt_record is not None:
+                attempt_record['status'] = 'validation_failed'
+                attempt_record['repair_details'] = details
+                attempt_record['validation_findings'] = [
+                    f.model_dump(mode='json') for f in report.findings
+                ]
             raise ResumeGenerationError(
                 'Generated resume requires repair.',
-                repair_details=_validation_repair_details(
-                    report, payload=payload, plan=plan, hydrated=hydrated
-                ),
+                repair_details=details,
             )
         normalized = _normalize_language_sections(payload)
         if normalized != payload:
+            if attempt_record is not None:
+                attempt_record['language_normalized'] = True
             payload = normalized
             report = validate_tailored_resume(
                 payload,
@@ -2275,6 +2589,11 @@ class ResumeGenerator:
                 strict_metrics=self._strict_metrics,
                 raise_on_error=True,
             )
+        if attempt_record is not None:
+            attempt_record['status'] = 'succeeded'
+            attempt_record['validation_findings'] = [
+                f.model_dump(mode='json') for f in report.findings
+            ]
         return payload, report
 
     def generate(
@@ -2285,6 +2604,7 @@ class ResumeGenerator:
         manifest: Optional[PublicationManifest] = None,
         *,
         user_instructions: Optional[str] = None,
+        debug_trace: Optional[list[dict[str, object]]] = None,
     ) -> TailoredResumeArtifact:
         '''Hydrate, call the provider, parse, validate, and build the artifact.'''
         hydrated = hydrate_plan_evidence(
@@ -2292,12 +2612,30 @@ class ResumeGenerator:
         )
         input_text = hydrated.llm_input_text
         for attempt in range(self._max_repair_attempts + 1):
+            attempt_record: Optional[dict[str, object]] = None
+            if debug_trace is not None:
+                attempt_record = {
+                    'attempt': attempt + 1,
+                    'kind': 'initial' if attempt == 0 else 'repair',
+                    'model': self._client.model,
+                    'prompt_version': RESUME_GENERATION_PROMPT_VERSION,
+                    'instructions': RESUME_GENERATION_INSTRUCTIONS,
+                    'input_text': input_text,
+                    'status': 'started',
+                }
+                debug_trace.append(attempt_record)
             try:
                 payload, report = self._attempt(
-                    input_text, plan, catalog, hydrated
+                    input_text, plan, catalog, hydrated,
+                    attempt_record=attempt_record,
                 )
                 break
             except ResumeGenerationError as error:
+                if attempt_record is not None and attempt_record.get('status') == 'started':
+                    attempt_record['status'] = 'error'
+                    attempt_record['repair_details'] = _sanitize_repair_details(
+                        error.repair_details
+                    )
                 if attempt >= self._max_repair_attempts:
                     if self._max_repair_attempts == 1:
                         message = (
@@ -2345,6 +2683,7 @@ def generate_tailored_resume(
     strict_metrics: bool = False,
     user_instructions: Optional[str] = None,
     max_repair_attempts: int = 1,
+    debug_trace: Optional[list[dict[str, object]]] = None,
 ) -> TailoredResumeArtifact:
     '''Backward-compatible wrapper around :class:`ResumeGenerator`.'''
     return ResumeGenerator(
@@ -2352,5 +2691,10 @@ def generate_tailored_resume(
         strict_metrics=strict_metrics,
         max_repair_attempts=max_repair_attempts,
     ).generate(
-        plan, catalog, snapshot, manifest, user_instructions=user_instructions,
+        plan,
+        catalog,
+        snapshot,
+        manifest,
+        user_instructions=user_instructions,
+        debug_trace=debug_trace,
     )

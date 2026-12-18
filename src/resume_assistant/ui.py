@@ -243,6 +243,8 @@ def format_result_markdown(result: PipelineResult, page_size: str) -> str:
         f'- **Master Resume Cache:** `{"cache hit" if result.cache_hit else "re-extracted"}` (`{result.master_sha256[:12]}`)',
         f'- **Run Directory:** `{result.run_dir}`',
     ]
+    if getattr(result, 'debug_prompt_path', None):
+        lines.append(f'- **LLM Prompt Debug JSON:** `{result.debug_prompt_path}`')
 
     if result.overflow_warning:
         lines.extend(['', f'> **Warning:** {result.overflow_warning}'])
@@ -343,6 +345,8 @@ def format_cover_letter_markdown(result: CoverLetterResult, page_size: str) -> s
         f'- **Master Resume Cache:** `{"cache hit" if result.cache_hit else "re-extracted"}` (`{result.master_sha256[:12]}`)',
         f'- **Prepared Analysis Reused:** `{result.prepared_cache_reused}`',
     ]
+    if getattr(result, 'debug_prompt_path', None):
+        lines.append(f'- **LLM Prompt Debug JSON:** `{result.debug_prompt_path}`')
 
     if result.overflow_warning:
         lines.extend(['', f'> **Warning:** {result.overflow_warning}'])
@@ -505,6 +509,8 @@ def generate_resume_handler(
     max_projects: int = 3,
     max_certifications: int = 6,
     force_extract: bool = False,
+    template: str = 'classic',
+    debug_prompt: bool = False,
     progress: Any = None,
     *,
     pipeline_fn: Callable[..., PipelineResult] = run_resume_pipeline,
@@ -527,7 +533,9 @@ def generate_resume_handler(
             projects_first=(resolved_preset == 'compact-1page'),
             include_languages=(resolved_preset == 'compact-1page'),
             page_size=page_size,
+            template=template,
             force_extract=bool(force_extract),
+            debug_prompt=bool(debug_prompt),
             progress_callback=_on_progress,
             project_root=project_root,
         )
@@ -551,6 +559,8 @@ def generate_cover_letter_handler(
     max_projects: int = 3,
     max_certifications: int = 6,
     force_extract: bool = False,
+    template: str = 'classic',
+    debug_prompt: bool = False,
     progress: Any = None,
     *,
     pipeline_fn: Callable[..., CoverLetterResult] = run_cover_letter_pipeline,
@@ -572,7 +582,9 @@ def generate_cover_letter_handler(
             projects_first=(resolved_preset == 'compact-1page'),
             include_languages=(resolved_preset == 'compact-1page'),
             page_size=page_size,
+            template=template,
             force_extract=bool(force_extract),
+            debug_prompt=bool(debug_prompt),
             progress_callback=_on_progress,
             project_root=project_root,
         )
@@ -637,6 +649,11 @@ def build_app(
                                 value='A4',
                                 label='Page Size',
                             )
+                            template = gr.Radio(
+                                choices=['classic', 'executive'],
+                                value='classic',
+                                label='Template',
+                            )
                         max_projects = gr.Slider(
                             minimum=2,
                             maximum=5,
@@ -654,6 +671,10 @@ def build_app(
                         force_extract = gr.Checkbox(
                             value=False,
                             label='Force re-extract Master Resume',
+                        )
+                        debug_prompt = gr.Checkbox(
+                            value=False,
+                            label='Save LLM prompt & repair debug JSON',
                         )
                     with gr.Row():
                         generate_btn = gr.Button(
@@ -712,6 +733,8 @@ def build_app(
             proj_cap,
             cert_cap,
             re_extract,
+            selected_template='classic',
+            save_debug_prompt=False,
             progress=gr.Progress(),
         ):
             kpi, pdf, docx, audit, preview = generate_resume_handler(
@@ -722,6 +745,8 @@ def build_app(
                 proj_cap,
                 cert_cap,
                 re_extract,
+                selected_template,
+                save_debug_prompt,
                 progress=progress,
                 pipeline_fn=pipeline_fn,
                 project_root=project_root,
@@ -744,6 +769,8 @@ def build_app(
             proj_cap,
             cert_cap,
             re_extract,
+            selected_template='classic',
+            save_debug_prompt=False,
             progress=gr.Progress(),
         ):
             kpi, pdf, docx, audit, text = generate_cover_letter_handler(
@@ -753,6 +780,8 @@ def build_app(
                 proj_cap,
                 cert_cap,
                 re_extract,
+                selected_template,
+                save_debug_prompt,
                 progress=progress,
                 pipeline_fn=cover_letter_pipeline_fn,
                 project_root=project_root,
@@ -779,6 +808,8 @@ def build_app(
                 max_projects,
                 max_certifications,
                 force_extract,
+                template,
+                debug_prompt,
             ],
             outputs=[kpi_strip, pdf_file, docx_file, audit_markdown, preview_markdown],
             concurrency_id='document-generation',
@@ -793,6 +824,8 @@ def build_app(
                 max_projects,
                 max_certifications,
                 force_extract,
+                template,
+                debug_prompt,
             ],
             outputs=[cl_kpi_strip, cl_pdf_file, cl_docx_file, cl_audit_markdown, cl_text],
             concurrency_id='document-generation',
